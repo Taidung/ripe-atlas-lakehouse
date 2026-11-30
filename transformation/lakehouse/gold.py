@@ -10,7 +10,9 @@ Luồng cho mỗi ngày (giờ VN):
      7 mart nháp, kiểm tra nhất quán giữa các mart + khóa/quan hệ.
   3. Lỗi critical -> không ghi, blocked. Không lỗi -> dbt run tag:gold_publish (xóa ngày rồi chèn, kể cả kết quả rỗng),
      cập nhật ops.partition_status.
-  4. Đẩy metric độ tươi/độ phủ lên Pushgateway.
+  4. dbt run tag:gold_anomaly: network_anomaly_hourly của ngày, đọc quality_hourly_country/asn vừa công bố và N ngày
+     trước làm mức nền (robust z-score).
+  5. Đẩy metric độ tươi/độ phủ và bất thường của giờ gần nhất lên Pushgateway.
 Mã thoát 2 nếu có ngày bị chặn. Định nghĩa metric: docs/metric-dictionary.md.
 """
 
@@ -45,6 +47,8 @@ MARTS = [
     "ipv4_ipv6_paired_hourly",
     "coverage_hourly",
 ]
+# Mart suy diễn từ quality_hourly_country/asn đã công bố (không thuộc MARTS: không bản nháp, không partition_status).
+ANOMALY_TABLE = "gold.network_anomaly_hourly"
 
 
 def ensure_probe_set_seed(db: Trino) -> None:
@@ -187,6 +191,14 @@ def build_day(db: Trino, ws: str, day: date, run_id: str, dq: DqRecorder) -> str
             )
     set_partition_status(db, rows)
     log_event("gold", "day_written", ictrl_dt=str(day), status=status, rows=counts)
+
+    # Mart suy diễn: đọc chính các mart vừa công bố (cùng N ngày trước) nên chạy SAU publish; không có bản nháp hay kiểm
+    # tra chặn công bố. Lỗi ở đây làm job lỗi (Airflow retry, dựng lại cả ngày) nhưng không động tới mart đã ghi.
+    anomaly = dbt("run", "tag:gold_anomaly", variables)
+    if not anomaly.success:
+        raise RuntimeError(f"{day}: dbt lỗi khi tính {ANOMALY_TABLE}: {[n.name for n in anomaly.errors()]}")
+    flagged = db.query(f"SELECT count(*) FILTER (WHERE is_anomaly), count(*) FROM {ANOMALY_TABLE} WHERE ictrl_dt = DATE '{day}'")[0]
+    log_event("gold", "anomaly_written", ictrl_dt=str(day), anomalies=flagged[0], points=flagged[1])
     return status
 
 
@@ -231,6 +243,40 @@ def push_freshness(db: Trino, m) -> None:
         )
 
 
+def push_anomalies(db: Trino, m) -> None:
+    """Bất thường của giờ gần nhất đã có trong mart (mỗi cohort): một series cho mỗi (nhóm, measurement, metric) đang bất
+    thường, giá trị = robust z. PUT thay cả group nên bất thường đã hết tự biến mất ở lần chạy sau (alert tự resolve)."""
+    if not db.table_exists(ANOMALY_TABLE):
+        return
+    rows = db.dicts(f"""
+        WITH latest AS (SELECT probe_set_version, max(event_hour_utc) AS h FROM {ANOMALY_TABLE} GROUP BY 1)
+        SELECT a.probe_set_version, a.scope, a.group_key, a.group_name, coalesce(a.country_code, 'ZZ') AS country_code,
+               a.measurement_id, a.metric, a.direction, a.severity, a.robust_z, a.value, a.baseline_median, a.is_anomaly,
+               to_unixtime(a.event_hour_utc) AS h
+        FROM {ANOMALY_TABLE} a JOIN latest l ON a.probe_set_version = l.probe_set_version AND a.event_hour_utc = l.h
+    """)
+    checked: Counter = Counter()
+    for r in rows:
+        checked[(r["probe_set_version"], r["h"])] += 1
+        if not r["is_anomaly"]:
+            continue
+        labels = {
+            k: str(r[k]) for k in ("probe_set_version", "scope", "group_key", "group_name", "country_code", "measurement_id", "metric")
+        }
+        labels.update(direction=r["direction"], severity=r["severity"])
+        m.set("ripe_network_anomaly_robust_z", "Robust z của nhóm đang bất thường ở giờ gần nhất (Gold)", r["robust_z"], **labels)
+        m.set("ripe_network_anomaly_value", "Giá trị metric của nhóm đang bất thường ở giờ gần nhất", r["value"], **labels)
+        m.set("ripe_network_anomaly_baseline", "Mức nền (trung vị) của nhóm đang bất thường", r["baseline_median"], **labels)
+    for (version, hour), n in checked.items():
+        m.set("ripe_network_anomaly_points_checked", "Số điểm (nhóm × measurement × metric) của giờ gần nhất", n, probe_set_version=version)
+        m.set(
+            "ripe_network_anomaly_latest_hour_timestamp_seconds",
+            "Giờ gần nhất đã xét bất thường (Unix giây)",
+            hour,
+            probe_set_version=version,
+        )
+
+
 # ---------------------------------------------------------------------------- CLI
 add_args = add_day_args
 validate = validate_day_args
@@ -250,6 +296,7 @@ def run(args, m) -> int:
         log_event("gold", "run_finished", run_id=run_id, results=results)
         push_partition_days(m, "gold", results, ("published", "published_with_warnings", "blocked", "blocked_upstream"))
         push_freshness(db, m)
+        push_anomalies(db, m)
         return 0 if "blocked" not in results.values() else 2
     finally:
         dq.push_metrics(m, "gold")

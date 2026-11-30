@@ -21,13 +21,24 @@ class MeasurementSpec:
     measurement_id: int
     af: int
     target: str
+    type: str = "ping"  # ping | traceroute (trường `type` của result và metadata measurement)
+
+    @property
+    def results_table(self) -> str:
+        """Bảng staging của result: ping_result_raw | traceroute_result_raw."""
+        return f"{self.type}_result_raw"
 
 
+# Built-in measurement của RIPE Atlas tới K-root và F-root: ping 4 phút/lần, traceroute (Paris, UDP) 30 phút/lần.
 MEASUREMENTS: dict[int, MeasurementSpec] = {
     1001: MeasurementSpec(1001, 4, "k.root-servers.net"),
     1004: MeasurementSpec(1004, 4, "f.root-servers.net"),
     2001: MeasurementSpec(2001, 6, "k.root-servers.net"),
     2004: MeasurementSpec(2004, 6, "f.root-servers.net"),
+    5001: MeasurementSpec(5001, 4, "k.root-servers.net", "traceroute"),
+    5004: MeasurementSpec(5004, 4, "f.root-servers.net", "traceroute"),
+    6001: MeasurementSpec(6001, 6, "k.root-servers.net", "traceroute"),
+    6004: MeasurementSpec(6004, 6, "f.root-servers.net", "traceroute"),
 }
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

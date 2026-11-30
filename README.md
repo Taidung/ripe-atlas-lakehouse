@@ -1,13 +1,17 @@
 # RIPE Atlas Lakehouse
 
-Batch pipeline phân tích độ trễ và mất gói từ RIPE Atlas public probes tới K-root và F-root, qua 4 built-in measurements:
+Batch pipeline phân tích độ trễ, mất gói và đường đi từ RIPE Atlas public probes tới K-root và F-root, qua 8 built-in
+measurements:
 
-| measurement_id | Address family | Target |
-|---|---|---|
-| 1001 | IPv4 | k.root-servers.net |
-| 1004 | IPv4 | f.root-servers.net |
-| 2001 | IPv6 | k.root-servers.net |
-| 2004 | IPv6 | f.root-servers.net |
+| Ping | Traceroute | Address family | Target |
+|---|---|---|---|
+| 1001 | 5001 | IPv4 | k.root-servers.net |
+| 1004 | 5004 | IPv4 | f.root-servers.net |
+| 2001 | 6001 | IPv6 | k.root-servers.net |
+| 2004 | 6004 | IPv6 | f.root-servers.net |
+
+Ping (4 phút/lần) cho RTT và packet loss; traceroute (30 phút/lần) cho đường đi theo AS. Gold có thêm mart phát hiện
+bất thường RTT/loss so với mức nền 7 ngày (`gold.network_anomaly_hourly`), cảnh báo qua Grafana.
 
 Kiến trúc: dlt → SeaweedFS (S3) → Iceberg (Nessie catalog) ← dbt trên Trino (Bronze/Silver/Gold) → Superset.
 Kiểm tra chất lượng bằng dbt test; điều phối bằng Airflow; giám sát bằng Prometheus/Pushgateway/Grafana.
@@ -149,6 +153,10 @@ docker compose --profile jobs run --rm transform bronze --entity ping_result_raw
 
 # Xử lý lại manifest đã nạp (idempotent: 0 dòng mới nếu dữ liệu không đổi)
 docker compose --profile jobs run --rm transform bronze --entity ping_result_raw --start 2026-11-19T00:00:00Z --end 2026-11-19T02:00:00Z --reprocess
+
+# Traceroute: Bronze rồi Silver hop + Gold đường đi AS (một lệnh)
+docker compose --profile jobs run --rm transform bronze --entity traceroute_result_raw --start 2026-11-30T00:00:00Z --end 2026-11-30T03:00:00Z
+docker compose --profile jobs run --rm transform traceroute --start 2026-11-30T00:00:00Z --end 2026-11-30T03:00:00Z
 ```
 
 Hợp đồng dữ liệu, quy tắc quarantine và cách phục hồi: `docs/data-contracts.md`.

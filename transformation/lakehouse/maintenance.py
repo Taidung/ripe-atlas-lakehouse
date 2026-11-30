@@ -20,10 +20,12 @@ from lakehouse.trino_db import Trino
 
 TABLES = [
     "bronze.ping_result_raw",
+    "bronze.traceroute_result_raw",
     "bronze.probe_metadata_raw",
     "bronze.measurement_metadata_raw",
     "silver.fact_ping_result",
     "silver.fact_ping_reply",
+    "silver.fact_traceroute_hop",
     "gold.quality_hourly_target",
     "gold.quality_hourly_country",
     "gold.quality_hourly_asn",
@@ -31,6 +33,9 @@ TABLES = [
     "gold.rtt_histogram_hourly",
     "gold.ipv4_ipv6_paired_hourly",
     "gold.coverage_hourly",
+    "gold.network_anomaly_hourly",
+    "gold.traceroute_path_hourly",
+    "gold.traceroute_as_link_hourly",
 ]
 
 

@@ -1,4 +1,5 @@
-"""Job ingestion. Đơn vị tiến độ: (measurement_id, cửa sổ 1 giờ).
+"""Job ingestion. Đơn vị tiến độ: (measurement_id, cửa sổ 1 giờ). Ping và traceroute dùng chung quy trình, mỗi loại
+một bảng staging (ping_result_raw, traceroute_result_raw).
 
 Quy trình một job results:
   1. Đọc hash index của các manifest hoàn tất trước đó cho cùng (measurement, cửa sổ).
@@ -23,6 +24,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ingestion.api_client import AtlasHttp, ResponseInfo, iter_probe_pages
+from ingestion.hop_asn import hop_ips
 from ingestion.logs import log_event
 from ingestion.probe_sets import ProbeSet, chunked
 from ingestion.result_records import STAGING_COLUMNS, PriorIndex, classify, index_tsv, parse_line, split_lines
@@ -30,7 +32,6 @@ from ingestion.settings import MEASUREMENTS, REPORT_TZ, HttpSettings, IngestSett
 from ingestion.staging_store import MANIFEST_VERSION, StagingStore
 from ingestion.time_windows import Window
 
-RESULTS_TABLE = "ping_result_raw"
 RESULTS_LAYOUT = "{table_name}/window_date={window_date}/window_hour={window_hour}/msm_id={msm_id}/{load_id}.{file_id}.{ext}"
 METADATA_LAYOUT = "{table_name}/ictrl_dt={ictrl_dt}/{load_id}.{file_id}.{ext}"
 
@@ -69,6 +70,7 @@ class IngestContext:
     _idle_clients: queue.SimpleQueue = field(default_factory=queue.SimpleQueue, repr=False)
     _all_clients: list = field(default_factory=list, repr=False)
     _clients_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    hop_ips: set[str] = field(default_factory=set, repr=False)  # IP hop traceroute thấy trong lệnh này
 
     @contextmanager
     def http(self) -> Iterator[Any]:
@@ -123,7 +125,7 @@ def results_partition(spec: MeasurementSpec, window: Window) -> str:
 
 
 def load_prior_index(store: StagingStore, spec: MeasurementSpec, window: Window) -> tuple[PriorIndex, list[str]]:
-    manifests = store.glob(f"{store.root}/_manifests/{RESULTS_TABLE}/{results_partition(spec, window)}/*.json")
+    manifests = store.glob(f"{store.root}/_manifests/{spec.results_table}/{results_partition(spec, window)}/*.json")
     texts = []
     for path in manifests:
         manifest = store.read_json(path)
@@ -173,6 +175,9 @@ def run_results_window(ctx: IngestContext, measurement_id: int, window: Window) 
     prior, prior_manifests = load_prior_index(ctx.store, spec, window)
     records, requests_meta = fetch_results(ctx, spec, window, chunks)
     staged, counts = classify(records, prior)
+    if spec.type == "traceroute":
+        # IP các hop (kể cả bản ghi không stage lại): tra ASN một lần ở cuối lệnh (ingestion/hop_asn.py).
+        ctx.hop_ips.update(ip for r in records if r["parse_status"] == "ok" for ip in hop_ips(r["raw_json"]))
 
     load_id, objects = None, []
     if staged:
@@ -181,15 +186,16 @@ def run_results_window(ctx: IngestContext, measurement_id: int, window: Window) 
             "window_hour": f"{window.local_start:%H}",
             "msm_id": str(measurement_id),
         }
-        load_id, objects = ctx.store.load_with_dlt(RESULTS_TABLE, staged, STAGING_COLUMNS, RESULTS_LAYOUT, placeholders)
+        load_id, objects = ctx.store.load_with_dlt(spec.results_table, staged, STAGING_COLUMNS, RESULTS_LAYOUT, placeholders)
 
     partition = results_partition(spec, window)
-    index_path = f"{ctx.store.root}/_index/{RESULTS_TABLE}/{partition}/{ctx.run_id}.tsv.gz"
+    index_path = f"{ctx.store.root}/_index/{spec.results_table}/{partition}/{ctx.run_id}.tsv.gz"
     ctx.store.write_gzip_text(index_path, index_tsv(staged))
 
     manifest = {
-        **ctx.manifest_header(RESULTS_TABLE, load_id, objects, started_at),
+        **ctx.manifest_header(spec.results_table, load_id, objects, started_at),
         "measurement_id": measurement_id,
+        "measurement_type": spec.type,
         "af": spec.af,
         "target": spec.target,
         "window_start": window.start.isoformat(),
@@ -203,7 +209,7 @@ def run_results_window(ctx: IngestContext, measurement_id: int, window: Window) 
         "hash_index": index_path,
         "prior_manifests": prior_manifests,
     }
-    manifest = ctx.write_manifest(f"{ctx.store.root}/_manifests/{RESULTS_TABLE}/{partition}/{ctx.run_id}.json", manifest)
+    manifest = ctx.write_manifest(f"{ctx.store.root}/_manifests/{spec.results_table}/{partition}/{ctx.run_id}.json", manifest)
     log_event(
         "ingest",
         "window_complete",
@@ -270,7 +276,7 @@ def run_measurement_metadata(ctx: IngestContext, measurement_ids: list[int]) -> 
         if not isinstance(obj, dict) or obj.get("id") != msm:
             raise ValueError(f"Unexpected metadata payload for measurement {msm}")
         spec = MEASUREMENTS[msm]
-        if obj.get("af") != spec.af or obj.get("type") != "ping":
+        if obj.get("af") != spec.af or obj.get("type") != spec.type:
             raise ValueError(f"Measurement {msm} metadata disagrees with config: af={obj.get('af')} type={obj.get('type')}")
         requests_meta.append({**info.as_dict(), "request_index": i})
         records.append(

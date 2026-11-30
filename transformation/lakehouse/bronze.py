@@ -1,6 +1,7 @@
 """Staging -> Bronze. Runner chọn manifest, dbt (trên Trino) đọc file staging, kiểm tra và ghi.
 
   python -m lakehouse bronze --entity ping_result_raw --start 2026-11-19T00:00:00Z --end 2026-11-19T03:00:00Z
+  python -m lakehouse bronze --entity traceroute_result_raw --start ... --end ...
   python -m lakehouse bronze --entity metadata
 
 Luồng:
@@ -40,6 +41,7 @@ from lakehouse.dbt_runner import dbt
 from lakehouse.trino_db import Trino, insert_rows, work_schema
 
 RESULTS = "ping_result_raw"
+RESULT_ENTITIES = (RESULTS, "traceroute_result_raw")  # cùng layout staging (window_date/window_hour/msm_id)
 METADATA_ENTITIES = ("probe_metadata_raw", "measurement_metadata_raw")
 MANIFEST_TABLE = "bronze.ingest_manifest"
 ROW_KINDS = ("read", "valid", "inserted", "already_present", "quarantined")
@@ -52,13 +54,13 @@ def manifest_globs(entity: str, start: datetime | None, end: datetime | None, lo
     - results: từng giờ (giờ VN) trong [start, end).
     - metadata: các ngày (giờ VN) trong [start, end) nếu có, ngược lại `lookback_days` ngày gần nhất tính tới hôm nay.
     """
-    if entity != RESULTS:
+    if entity not in RESULT_ENTITIES:
         days = days_for_range(start, end) if start and end else [report_today() - timedelta(days=i) for i in range(lookback_days)]
         return [f"{STAGING_ROOT}/_manifests/{entity}/ictrl_dt={d}/*.json" for d in sorted(days)]
     globs, cursor = [], start
     while cursor < end:
         local = cursor.astimezone(REPORT_ZONE)
-        globs.append(f"{STAGING_ROOT}/_manifests/{RESULTS}/window_date={local:%Y-%m-%d}/window_hour={local:%H}/msm_id=*/*.json")
+        globs.append(f"{STAGING_ROOT}/_manifests/{entity}/window_date={local:%Y-%m-%d}/window_hour={local:%H}/msm_id=*/*.json")
         cursor += timedelta(hours=1)
     return globs
 
@@ -269,7 +271,7 @@ def staging_fs():
 
 # ---------------------------------------------------------------------------- CLI
 def add_args(parser) -> None:
-    parser.add_argument("--entity", required=True, choices=[RESULTS, "metadata", *METADATA_ENTITIES])
+    parser.add_argument("--entity", required=True, choices=[*RESULT_ENTITIES, "metadata", *METADATA_ENTITIES])
     parser.add_argument("--start", type=parse_instant)
     parser.add_argument("--end", type=parse_instant)
     parser.add_argument("--reprocess", action="store_true", help="Xử lý lại cả manifest đã loaded (vẫn idempotent)")
@@ -278,12 +280,12 @@ def add_args(parser) -> None:
 
 
 def validate(parser, args) -> None:
-    if args.entity == RESULTS and not (args.start and args.end):
-        parser.error("--start and --end are required for ping_result_raw")
+    if args.entity in RESULT_ENTITIES and not (args.start and args.end):
+        parser.error(f"--start and --end are required for {args.entity}")
 
 
 def stage_name(args) -> str:
-    return "bronze_results" if args.entity == RESULTS else "bronze_metadata"
+    return {RESULTS: "bronze_results", "traceroute_result_raw": "bronze_traceroute"}.get(args.entity, "bronze_metadata")
 
 
 def run(args, m) -> int:

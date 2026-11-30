@@ -6,7 +6,9 @@ mục 4–7 là khảo sát ban đầu, giữ lại để đối chiếu. Các m
 
 ## 1. Phạm vi
 
-- Nguồn: đúng 4 built-in ping measurements **1001** (v4, K-root), **1004** (v4, F-root), **2001** (v6, K-root) và **2004** (v6, F-root). Metadata đã đối chiếu ở `docs/api-survey.md` §1.
+- Nguồn: 4 built-in ping measurements **1001** (v4, K-root), **1004** (v4, F-root), **2001** (v6, K-root) và **2004** (v6, F-root). Metadata đã đối chiếu ở `docs/api-survey.md` §1.
+- Từ 2026-11-30 thêm 4 built-in **traceroute** cùng target: **5001**, **5004** (v4), **6001**, **6004** (v6), 30 phút/lần.
+  ASN của hop tra qua RIPEstat (`ingestion/hop_asn.py`); xem `docs/metric-dictionary.md` mục 6.
 - Hằng số `measurement_id → (af, target)` được khai báo **một lần** trong config. Mỗi tầng kiểm tra lại với `dim_measurement`; nếu lệch thì dbt test báo critical.
 - Câu hỏi phân tích, người dùng và giới hạn suy luận: theo đề bài, tóm tắt trong `docs/requirements.md` (giai đoạn 1).
 - **Ngoài phạm vi:** băng thông, chất lượng dịch vụ Internet nói chung. Instance anycast chỉ được gán khi có bằng chứng từ dữ liệu; ping result **không** chứa định danh instance, nên ta **không** gán vị trí hay instance.

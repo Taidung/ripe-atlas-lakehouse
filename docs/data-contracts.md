@@ -29,6 +29,8 @@ flowchart LR
 | Đường dẫn | Nội dung |
 |---|---|
 | `ripe_atlas/ping_result_raw/window_date=D/window_hour=H/msm_id=N/<load_id>.<file_id>.jsonl.gz` | Result thô, mỗi dòng là một record dlt |
+| `ripe_atlas/traceroute_result_raw/window_date=D/window_hour=H/msm_id=N/<load_id>.<file_id>.jsonl.gz` | Result traceroute thô, cùng hợp đồng với ping |
+| `ripe_atlas/ref_ip_asn/ip_asn.csv.gz`, `ripe_atlas/ref_asn_name/asn_name.csv.gz` | Cache tra ASN của hop traceroute (RIPEstat), ghi đè cả file; không thuộc manifest |
 | `ripe_atlas/probe_metadata_raw/ictrl_dt=D/<load_id>...jsonl.gz` | Snapshot metadata probe |
 | `ripe_atlas/measurement_metadata_raw/ictrl_dt=D/<load_id>...jsonl.gz` | Snapshot metadata measurement |
 | `ripe_atlas/_manifests/<entity>/<partition>/<run_id>.json` | Receipt: object, số đếm, request, hash |

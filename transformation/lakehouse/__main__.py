@@ -1,8 +1,9 @@
 """CLI của runner biến đổi (chạy trong container ripe-atlas-transform, Airflow gọi qua TransformOperator).
 
-  python -m lakehouse bronze      --entity ping_result_raw --start ... --end ...   | --entity metadata
+  python -m lakehouse bronze      --entity ping_result_raw|traceroute_result_raw --start ... --end ... | --entity metadata
   python -m lakehouse silver      --start ... --end ... | --dates d1,d2 | --repair-unknown | --dims-only
   python -m lakehouse gold        --start ... --end ... | --dates d1,d2
+  python -m lakehouse traceroute  --start ... --end ... | --dates d1,d2    (Silver hop + Gold đường đi AS)
   python -m lakehouse crosscheck  --date 2026-11-19
   python -m lakehouse maintenance [--before 2026-11-19] [--dry-run]
 
@@ -18,7 +19,7 @@ import sys
 from lakehouse.common import add_run_type_arg
 from lakehouse.metrics import job_metrics
 
-COMMANDS = ("bronze", "silver", "gold", "crosscheck", "maintenance")
+COMMANDS = ("bronze", "silver", "gold", "traceroute", "crosscheck", "maintenance")
 
 
 def parse(argv: list[str] | None = None):

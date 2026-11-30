@@ -14,6 +14,9 @@
 | `quality_hourly_asn` | `gold.quality_hourly_asn` | Bảng ASN |
 | `ipv4_ipv6_paired_hourly` | `gold.ipv4_ipv6_paired_hourly` | So sánh IPv4/IPv6 |
 | `coverage_hourly` | `gold.coverage_hourly` | Độ phủ, tình trạng xử lý |
+| `traceroute_path_hourly` | `gold.traceroute_path_hourly` | Đường đi AS, tỷ lệ tới đích, RTT tới đích; metric `traces`, `dst_responded_pct`, `dst_rtt_ms`, `hop_count_mean`, `probes_traced` |
+| `traceroute_as_link_hourly` | `gold.traceroute_as_link_hourly` | Sankey đường đi AS; metric `link_traces` |
+| `network_anomaly_hourly` | `gold.network_anomaly_hourly` | Bất thường RTT/loss so với mức nền; metric `anomalies_up`, `anomalies_critical`, `max_robust_z` |
 | `v_pipeline_status` (ảo) | `datasets/v_pipeline_status.sql` | Hàng trạng thái; cache 60 giây |
 | `v_degraded_groups` (ảo) | `datasets/v_degraded_groups.sql` | Quốc gia/ASN suy giảm |
 
@@ -35,8 +38,14 @@ Mọi chart đều nhận filter cohort.
 | 16 | Heatmap loss quốc gia × giờ | Phát hiện bất thường theo vùng và thời gian | country | % | ASN, probe | **Ô trống = không có result** (khác với 100% = mất toàn bộ packet) |
 | 17 | Quốc gia/ASN suy giảm | Nhóm xấu đi so với baseline | `v_degraded_groups`; ẩn `insufficient_sample` | Điểm %, ms | thời gian (có cửa sổ riêng), quốc gia, ASN, probe | Không có dòng = không có nhóm đủ mẫu |
 | 18 | Chất lượng theo ASN | Xếp hạng ASN kèm cỡ mẫu | asn, `isp_name`, `isp_type` | | quốc gia, probe | `-1` = chưa biết ASN |
+| 26 | Số bất thường (RTT/loss tăng) theo giờ | Nhận ra sự cố diện rộng: nhiều nhóm bất thường cùng giờ | anomaly, `anomalies_up`, cột chồng theo `metric` | Số nhóm | nhà mạng, ASN, probe | Chưa đủ 1 ngày lịch sử: không có bất thường |
+| 27 | Bất thường nhà mạng Việt Nam | Nhà mạng VN xấu đi so với mức nền | anomaly (raw), `direction = up`, `country_code = VN`, `scope = asn` | ms, % | nhà mạng, ASN, probe | Không có dòng = không có bất thường |
+| 28 | Bất thường gần đây (RTT/loss tăng) | Danh sách đầy đủ, mọi quốc gia/ASN | anomaly (raw), `direction = up` | ms, %, z | nhà mạng, ASN, probe | |
 | 19 | Nhà mạng Việt Nam | So sánh nhà mạng VN kèm số probe | probe, `country_code = VN`, group by `isp_name, isp_type` | %, ms | nhà mạng, ASN, probe | Gộp các ASN của cùng nhà mạng; ISP khác Hosting/DC |
 | 20 | RTT trung bình theo nhà mạng Việt Nam | RTT mỗi nhà mạng VN | bar, x = `isp_name`, màu = `isp_type` | ms | nhà mạng, ASN, probe | Xem kèm số probe ở chart 19 |
+| 29 | Đường đi AS từ Việt Nam tới K-root/F-root (traceroute) | Gói tin từ VN đi qua những AS nào | Sankey, `source = from_node`, `target = to_node`, `link_traces`, `country_code = VN` | Số traceroute | nhà mạng, ASN, probe | Lọc target/af để tách từng đích |
+| 30 | Đường đi AS theo nhà mạng Việt Nam (traceroute) | Đường đi phổ biến của từng nhà mạng, kèm tỷ lệ tới đích và RTT | path, group by `source_as_name, target, af, as_path_names`, `country_code = VN` | %, ms | nhà mạng, ASN | Tỷ lệ tới đích thấp có thể do anycast không trả lời hop cuối |
+| 31 | Traceroute theo quốc gia | So sánh quốc gia: tỷ lệ tới đích, RTT, số hop | path, group by `country_code, target, af` | %, ms, hop | nhà mạng, ASN | |
 | 21–22 | IPv4 vs IPv6 trên cặp | So sánh công bằng: cùng probe, cùng target, \|Δt\| ≤ 120 s | paired: `pairs`, loss, RTT, delta, số result không có cặp | ms, % | af, measurement, ASN (bảng dùng `asn_v4`/`asn_v6`) | Không có cặp → `pairs = 0`, tỷ lệ `NULL` |
 | 23–24 | Độ đầy đủ theo measurement; tình trạng xử lý theo giờ | Phân biệt `measured`, `processed_no_results` và `not_processed`; loại trừ; quarantine | coverage | % | quốc gia, ASN, probe | Giờ chưa xử lý vẫn hiện, với trạng thái `not_processed` |
 | 25 | Drill-down theo probe | Tìm probe kéo chỉ số xấu đi | probe, group by `probe_id, country_code, asn, isp_name, measurement_id` | | | |

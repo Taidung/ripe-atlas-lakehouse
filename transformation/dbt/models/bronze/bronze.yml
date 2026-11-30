@@ -18,6 +18,19 @@ models:
           arguments:
             max_ratio: "{{ var('max_quarantine_ratio') }}"
 
+  - name: bronze_checked_traceroute_result_raw
+    description: Như bronze_checked_ping_result_raw, cho result traceroute.
+    data_tests:
+      - staged_rows_match_manifest:
+          arguments:
+            entity: traceroute_result_raw
+          config:
+            tags: ['bronze_traceroute_result_raw']
+      - load_id_matches_manifest
+      - quarantine_ratio_at_most:
+          arguments:
+            max_ratio: "{{ var('max_quarantine_ratio') }}"
+
   - name: bronze_checked_probe_metadata_raw
     description: Bảng tạm của lần chạy Bronze (metadata probe).
     data_tests:
@@ -65,6 +78,11 @@ models:
         description: sha256 bytes UTF-8 của raw_json
       - name: change_type
         description: new | changed (so với các lần stage trước)
+
+  - name: traceroute_result_raw
+    description: >
+      Result traceroute (built-in 5001/5004/6001/6004), cùng hợp đồng và khóa với ping_result_raw; raw_json giữ nguyên
+      danh sách hop. Silver tách hop ở silver.fact_traceroute_hop.
 
   - name: probe_metadata_raw
     description: Một dòng = một snapshot metadata của một probe trong một lần thu thập.

@@ -453,6 +453,21 @@ Ghi chú khi làm lại: `remove_orphan_files` không cho ngưỡng dưới 24 g
 - DAG `ripe_atlas_backfill` chạy thật qua Airflow với `TransformOperator` (giờ 16:00Z ngày 20/11): 4/4 task success trong ≈ 2,5 phút.
 - Chưa làm: chạy `ci.yml`/`integration.yml` trên GitHub, đo một ngày ở chế độ analysis.
 
+## Phiên 2026-11-30: Phát hiện bất thường và traceroute
+
+- **Bất thường RTT/loss:** mart `gold.network_anomaly_hourly` (robust z so với trung vị/MAD 7 ngày trước, cùng giờ
+  trong ngày khi đủ dữ liệu), dựng sau khi Gold công bố; job Gold đẩy `ripe_network_anomaly_robust_z`; Grafana rule
+  `ripe-network-anomaly`; 3 chart Superset. Đo thử 26–27/11: khoảng 1% điểm bị đánh dấu; bắt được CMC Telecom mất
+  20–33% packet nhiều giờ liền ngày 26/11.
+- **Traceroute:** ingest 5001/5004/6001/6004 cùng lệnh với ping (bảng staging `traceroute_result_raw`), tra ASN hop
+  qua RIPEstat (`ingestion/hop_asn.py`), Bronze dùng chung macro kiểm tra với ping, lệnh mới `python -m lakehouse
+  traceroute` (Silver hop + Gold đường đi AS + cạnh AS cho Sankey), nhánh mới trong DAG hourly/reconcile/backfill.
+  Chạy thật 3 giờ (30/11 06–09h giờ VN): 4.074 traceroute, 40.221 hop, 3.000 IP tra ASN trong khoảng 4 phút, mọi test
+  đạt. Kết quả: VNPT, CMC tới K-root/F-root 1–2 ms (instance trong nước); Viettel tới K-root khoảng 22 ms; FPT và
+  nhiều VPS tới F-root qua Cloudflare 20–55 ms, hop cuối không trả lời.
+- Superset 31 chart (thêm 6), Grafana thêm 2 panel; 74 unit test đạt; `dbt parse` OK.
+- Chưa làm: chạy DAG mới qua Airflow (mới chạy từng lệnh bằng tay); hiệu chỉnh ngưỡng bất thường trên lịch sử dài.
+
 ## Đối chiếu tiêu chí nghiệm thu cuối
 
 | Tiêu chí | Trạng thái |

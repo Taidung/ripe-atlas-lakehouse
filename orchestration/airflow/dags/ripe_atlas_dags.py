@@ -1,6 +1,7 @@
 """DAG của pipeline RIPE Atlas Lakehouse.
 
-ripe_atlas_hourly        5 phút sau mỗi giờ: ingest (giờ vừa xong + overlap) -> Bronze -> Silver -> Gold
+ripe_atlas_hourly        5 phút sau mỗi giờ: ingest ping + traceroute (giờ vừa xong + overlap)
+                         -> nhánh ping: Bronze -> Silver -> Gold; nhánh traceroute: Bronze -> Silver hop + Gold đường đi
 ripe_atlas_daily_metadata 00:20 UTC: snapshot metadata -> Bronze -> Silver (--repair-unknown) -> Gold hôm qua + hôm nay
 ripe_atlas_reconcile     02:30 UTC: tải lại cả ngày hôm qua (dữ liệu trễ > overlap) -> Bronze -> Silver -> Gold
 ripe_atlas_backfill      thủ công, tham số start/end
@@ -72,7 +73,27 @@ with DAG(
         retries=1,
         run_type="scheduled",
     )
+    bronze_tr = TransformOperator(
+        task_id="bronze_traceroute",
+        command="bronze",
+        arguments=["--entity", "traceroute_result_raw"],
+        hourly_range=True,
+        pool=WRITER,
+        execution_timeout=timedelta(minutes=20),
+        run_type="scheduled",
+    )
+    traceroute = TransformOperator(
+        task_id="traceroute",
+        command="traceroute",
+        hourly_range=True,
+        pool=WRITER,
+        execution_timeout=timedelta(minutes=30),
+        retries=1,
+        run_type="scheduled",
+    )
+    # Hai nhánh độc lập: traceroute lỗi không chặn ping (và ngược lại); pool lakehouse_writer vẫn cho ghi lần lượt.
     ingest >> bronze >> silver >> gold
+    ingest >> bronze_tr >> traceroute
 
 with DAG(
     dag_id="ripe_atlas_daily_metadata",
@@ -160,7 +181,25 @@ with DAG(
         retries=1,
         run_type="reconcile",
     )
+    r_bronze_tr = TransformOperator(
+        task_id="bronze_traceroute",
+        command="bronze",
+        arguments=["--entity", "traceroute_result_raw", *rng],
+        pool=WRITER,
+        execution_timeout=timedelta(minutes=45),
+        run_type="reconcile",
+    )
+    r_traceroute = TransformOperator(
+        task_id="traceroute",
+        command="traceroute",
+        arguments=rng,
+        pool=WRITER,
+        execution_timeout=timedelta(minutes=60),
+        retries=1,
+        run_type="reconcile",
+    )
     r_ingest >> r_bronze >> r_silver >> r_gold
+    r_ingest >> r_bronze_tr >> r_traceroute
 
 with DAG(
     dag_id="ripe_atlas_backfill",
@@ -198,7 +237,19 @@ with DAG(
     b_gold = TransformOperator(
         task_id="gold", command="gold", arguments=b_rng, pool=WRITER, execution_timeout=timedelta(hours=3), run_type="backfill"
     )
+    b_bronze_tr = TransformOperator(
+        task_id="bronze_traceroute",
+        command="bronze",
+        arguments=["--entity", "traceroute_result_raw", *b_rng],
+        pool=WRITER,
+        execution_timeout=timedelta(hours=2),
+        run_type="backfill",
+    )
+    b_traceroute = TransformOperator(
+        task_id="traceroute", command="traceroute", arguments=b_rng, pool=WRITER, execution_timeout=timedelta(hours=3), run_type="backfill"
+    )
     b_ingest >> b_bronze >> b_silver >> b_gold
+    b_ingest >> b_bronze_tr >> b_traceroute
 
 with DAG(
     dag_id="ripe_atlas_maintenance",

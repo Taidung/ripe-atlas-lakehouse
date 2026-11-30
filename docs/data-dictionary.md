@@ -79,6 +79,12 @@ Kết quả ping **nguyên văn** từ API, đã qua kiểm tra hợp lệ. MERG
 | `bronze_run_id` | varchar | không | Lần chạy Bronze đã nạp |
 | `bronze_loaded_at` | timestamptz | không | Lúc nạp vào Bronze |
 
+### `bronze.traceroute_result_raw`
+
+Result traceroute (measurement 5001/5004/6001/6004). Cùng hợp đồng, khóa, partition và kiểm tra lô với
+`bronze.ping_result_raw` (dbt macro `bronze_results_checked`); chỉ khác `type` mong đợi là `traceroute`. `raw_json` giữ
+nguyên danh sách hop.
+
 ### `bronze.probe_metadata_raw` và `bronze.measurement_metadata_raw`
 
 Mỗi lần chụp metadata (hằng ngày). Hai bảng cùng cấu trúc; khác nhau ở cột khoá thực thể.
@@ -267,6 +273,39 @@ Thuộc tính theo dõi riêng:
 
 ---
 
+### `silver.fact_traceroute_hop`
+
+Một dòng = một hop của một traceroute. Khóa: (`measurement_id`, `probe_id`, `event_ts`, `hop`); partition `ictrl_dt`.
+Dựng bởi `python -m lakehouse traceroute` (bảng nháp → test → thay cả ngày).
+
+| Cột | Kiểu | Ý nghĩa |
+|---|---|---|
+| `result_id` | varchar | sha256 của `traceroute_result|measurement_id|probe_id|event_ts` |
+| `record_uid` | varchar | Bản Bronze đã dùng (bản mới nhất nếu nguồn sửa) |
+| `measurement_id`, `af`, `target` | | Measurement traceroute |
+| `probe_id`, `event_ts`, `event_time`, `event_hour_utc`, `ictrl_dt` | | Như `fact_ping_result` |
+| `hop` | integer | Số thứ tự hop (TTL), 1–255 |
+| `hop_count` | integer | Số hop của traceroute, không tính hop 255 (hop toàn timeout mà Atlas thêm khi không tới đích) |
+| `is_last_hop` | boolean | `hop = hop_count` |
+| `hop_error` | varchar | Lỗi của hop do probe báo (nếu có) |
+| `packets`, `replies`, `timeouts` | integer | Số gói gửi, số gói có RTT, số gói `*` |
+| `distinct_ips` | integer | Số IP khác nhau trả lời trong hop (> 1 = cân bằng tải) |
+| `hop_ip` | varchar | IP trả lời nhiều nhất trong hop; NULL nếu toàn timeout |
+| `ip_scope` | varchar | `public` (có ASN), `unannounced` (đã tra, không ASN), `private`, `unresolved` (chưa tra), `no_reply` |
+| `hop_asn`, `hop_prefix` | bigint, varchar | ASN và prefix của `hop_ip` (`silver.dim_ip_asn`) |
+| `rtt_min_ms`, `rtt_avg_ms`, `rtt_max_ms` | double | RTT trên các gói có RTT của hop |
+| `is_destination` | boolean | `hop_ip` là địa chỉ đích |
+| `dst_addr`, `destination_ip_responded`, `proto`, `paris_id` | | Trường của result nguồn |
+| `silver_run_id`, `silver_loaded_at` | | Lần chạy đã ghi |
+
+### `silver.dim_ip_asn` và `silver.dim_asn_name`
+
+Dựng lại toàn bộ ở mỗi lần chạy `traceroute` từ cache tra cứu trên staging (`ingestion/hop_asn.py`).
+
+- `dim_ip_asn`: `ip`, `asn` (NULL nếu không prefix nào quảng bá), `prefix`, `looked_up_at`. Chỉ có IP công khai đã tra.
+- `dim_asn_name`: `asn`, `as_name` (seed `asn_info` trước, rồi tên đăng ký RIPEstat bỏ handle), `as_holder`, `isp_type`,
+  `name_source` (`asn_info` | `ripestat`).
+
 ## 3. Gold
 
 Gold chỉ tính kết quả **đủ điều kiện**: probe public, đồng hồ không lệch, thuộc cohort (probe set) đã thực sự được
@@ -387,6 +426,61 @@ liệu của giờ đó đã đủ chưa và vì sao thiếu.
 | `silver_status` | varchar | Trạng thái Silver của ngày × measurement (`published`, `blocked`, `not_built`…) |
 | `quarantine_records` | bigint | Số bản ghi bị quarantine trong giờ |
 | `data_state` | varchar | `measured` (có dữ liệu), `processed_no_results` (đã xử lý, API không trả gì), `not_processed` (chưa ingest giờ này) |
+
+### `gold.network_anomaly_hourly`
+
+Bất thường RTT và packet loss theo giờ của từng quốc gia và từng ASN, so với mức nền 7 ngày trước. Mart suy diễn từ
+`quality_hourly_country` và `quality_hourly_asn` đã công bố; không có bản nháp hay dòng `ops.partition_status` riêng.
+Định nghĩa và ngưỡng: `docs/metric-dictionary.md` mục 4b. Khóa: (`probe_set_version`, `measurement_id`,
+`event_hour_utc`, `scope`, `group_key`, `metric`).
+
+| Cột | Kiểu | Ý nghĩa |
+|---|---|---|
+| cột nhóm thời gian, `measurement_id`, `af`, `target` | | Như trên |
+| `scope` | varchar | `country` hoặc `asn` |
+| `group_key` | varchar | Mã quốc gia hoặc số ASN (dạng chữ) |
+| `group_name` | varchar | Mã quốc gia hoặc tên nhà mạng (`isp_name`) |
+| `country_code` | varchar | Quốc gia của nhóm (với ASN: `asn_primary_country`) |
+| `isp_type` | varchar | Loại mạng của ASN; NULL với `scope = country` |
+| `metric` | varchar | `rtt_mean_ms` hoặc `packet_loss_pct` |
+| `value` | double | Giá trị của giờ đó |
+| `sample_ok` | boolean | Giờ đó đủ mẫu (`rtt_count >= 10` hoặc `packets_sent >= 30`) |
+| `probes_observed` | bigint | Số probe của nhóm trong giờ |
+| `baseline_kind` | varchar | `same_hour`, `trailing`, hoặc NULL (chưa đủ lịch sử) |
+| `baseline_median`, `baseline_mad` | double | Trung vị và MAD của các điểm mức nền |
+| `baseline_points` | bigint | Số điểm đã dùng làm mức nền |
+| `delta` | double | `value − baseline_median` |
+| `robust_z` | double | Độ lệch chuẩn hoá bằng MAD (có sàn) |
+| `is_anomaly` | boolean | Vượt cả ngưỡng z và ngưỡng lệch tuyệt đối |
+| `direction` | varchar | `up` (xấu đi) hoặc `down`; NULL nếu không bất thường |
+| `severity` | varchar | `critical` hoặc `warning`; NULL nếu không bất thường |
+| `gold_run_id`, `gold_built_at` | | Lần chạy Gold đã ghi dòng |
+
+### `gold.traceroute_path_hourly`
+
+Đường đi theo AS, gộp theo giờ × cohort × measurement × probe × đường đi. Khóa: (`probe_set_version`, `measurement_id`,
+`event_hour_utc`, `probe_id`, `as_path`). Định nghĩa: `docs/metric-dictionary.md` mục 6.
+
+| Cột | Kiểu | Ý nghĩa |
+|---|---|---|
+| cột nhóm thời gian, `measurement_id`, `af`, `target`, `probe_id` | | Như trên |
+| `country_code` | varchar | Quốc gia probe (`ZZ` = chưa biết) |
+| `source_asn`, `source_as_name` | bigint, varchar | ASN của probe theo af (`asn_v4`/`asn_v6`) và tên |
+| `as_path` | varchar | ASN theo thứ tự, ngăn bởi ` > ` |
+| `as_path_names` | varchar | Như `as_path`, bằng tên AS |
+| `as_path_rtt` | varchar | Tên AS kèm RTT nhỏ nhất ở hop đầu tiên của AS đó, của traceroute đầu tiên trong giờ |
+| `as_count` | integer | Số AS trên đường đi |
+| `traces`, `traces_dst_responded` | bigint | Số traceroute, số traceroute đích trả lời |
+| `hop_count_sum` | bigint | Tổng số hop (chia `traces` ra trung bình) |
+| `dst_rtt_sum_ms`, `dst_rtt_count` | double, bigint | Tổng và số RTT tới đích |
+| `hops_no_reply`, `hops_unresolved` | bigint | Số hop toàn timeout, số hop công khai chưa tra ASN |
+| `gold_run_id`, `gold_built_at` | | Lần chạy đã ghi |
+
+### `gold.traceroute_as_link_hourly`
+
+Cạnh AS → AS liền nhau trên đường đi, gộp theo giờ × cohort × measurement × quốc gia probe × bước (tối đa 8 bước).
+Dùng cho biểu đồ Sankey. Cột: `step`, `from_asn`, `to_asn`, `from_node`/`to_node` (`"<bước>. <tên AS>"`, cùng AS ở hai
+bước là hai node), `traces`.
 
 ---
 

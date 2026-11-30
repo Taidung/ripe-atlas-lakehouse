@@ -1,0 +1,77 @@
+version: 2
+
+# Traceroute: Bronze traceroute_result_raw -> silver.fact_traceroute_hop -> gold.traceroute_path_hourly và
+# gold.traceroute_as_link_hourly (runner: python -m lakehouse traceroute). Test critical trên bảng nháp: lỗi -> không
+# ghi bảng nào của ngày đó, partition = blocked. Định nghĩa: docs/metric-dictionary.md mục 6.
+
+models:
+  - name: dim_ip_asn
+    description: IP hop -> ASN (cache RIPEstat network-info do ingestion ghi trên staging); dựng lại mỗi lần chạy.
+    columns:
+      - name: ip
+        data_tests: [unique, not_null]
+
+  - name: dim_asn_name
+    description: Tên ASN cho đường đi traceroute (seed asn_info trước, rồi tên đăng ký RIPEstat bỏ handle).
+    columns:
+      - name: asn
+        data_tests: [unique, not_null]
+
+  - name: fact_traceroute_hop_candidate
+    description: fact_traceroute_hop của một ngày, chưa công bố.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [measurement_id, probe_id, event_ts, hop]
+      - expression_is_true:
+          name: traceroute_hop_in_range
+          arguments:
+            expression: hop BETWEEN 1 AND 255
+      - expression_is_true:
+          name: traceroute_replies_le_packets
+          arguments:
+            expression: replies <= packets
+      - expression_is_true:
+          name: traceroute_rtt_non_negative
+          arguments:
+            expression: rtt_min_ms IS NULL OR rtt_min_ms >= 0
+      - expression_is_true:
+          name: traceroute_measurement_known
+          arguments:
+            expression: measurement_id IN (5001, 5004, 6001, 6004) AND af IS NOT NULL AND target IS NOT NULL
+    columns:
+      - name: result_id
+        data_tests: [not_null]
+      - name: ictrl_dt
+        data_tests: [not_null]
+      - name: event_hour_utc
+        data_tests: [not_null]
+
+  - name: traceroute_path_hourly_candidate
+    description: traceroute_path_hourly của một ngày, chưa công bố.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [probe_set_version, measurement_id, event_hour_utc, probe_id, as_path]
+      - expression_is_true:
+          name: traceroute_path_responded_le_traces
+          arguments:
+            expression: traces_dst_responded <= traces
+
+  - name: traceroute_as_link_hourly_candidate
+    description: traceroute_as_link_hourly của một ngày, chưa công bố.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [probe_set_version, measurement_id, event_hour_utc, country_code, step, from_asn, to_asn]
+
+  - name: fact_traceroute_hop
+    description: >
+      Một dòng = một hop của một traceroute (built-in 5001/5004/6001/6004). IP trả lời chính của hop, ASN (dim_ip_asn),
+      RTT min/avg/max trên các gói, số gói timeout. Khóa: (measurement_id, probe_id, event_ts, hop).
+  - name: traceroute_path_hourly
+    description: >
+      Đường đi theo AS (ASN probe -> các AS trên đường -> AS của root server) gộp theo giờ × cohort × measurement ×
+      probe × đường đi; số traceroute, tỷ lệ tới đích, RTT tới đích, RTT khi vào từng AS.
+  - name: traceroute_as_link_hourly
+    description: Cạnh AS -> AS theo bước trên đường đi, gộp theo giờ × cohort × measurement × quốc gia probe (Sankey).

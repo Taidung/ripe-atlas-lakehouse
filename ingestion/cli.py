@@ -20,6 +20,7 @@ from collections import Counter
 from datetime import datetime, timezone
 
 from ingestion import metrics
+from ingestion.hop_asn import resolve_hop_asns
 from ingestion.jobs import IngestContext, new_run_id, run_measurement_metadata, run_probe_metadata, run_results_window
 from ingestion.logs import log_event
 from ingestion.probe_sets import load_probe_set
@@ -71,6 +72,12 @@ def run_windows(ctx: IngestContext, measurement_ids: list[int], windows) -> int:
                     error=type(exc).__name__,
                     message=str(exc),
                 )
+    if ctx.hop_ips:
+        # Tra ASN của hop traceroute. Lỗi ở đây không làm lệnh thất bại: hop chưa có ASN được tra lại ở lần chạy sau.
+        try:
+            resolve_hop_asns(ctx.store, ctx.hop_ips)
+        except Exception as exc:  # noqa: BLE001
+            log_event("ingest", "hop_asn_failed", run_id=ctx.run_id, error=type(exc).__name__, message=str(exc)[:300])
     log_event(
         "ingest", "run_finished", run_id=ctx.run_id, run_type=ctx.run_type, jobs=len(windows) * len(measurement_ids), failures=failures
     )
@@ -83,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     # Tham số chung của các lệnh gọi API theo measurement / probe set.
     scope = argparse.ArgumentParser(add_help=False)
-    scope.add_argument("--measurements", help="Danh sách measurement_id, phân tách bằng dấu phẩy (mặc định: cả 4)")
+    scope.add_argument("--measurements", help="Danh sách measurement_id, phân tách bằng dấu phẩy (mặc định: cả 8, ping và traceroute)")
     scope.add_argument("--probe-set", help="probe_set_version (mặc định: biến PROBE_SET_VERSION)")
     scope.add_argument(
         "--run-type",
@@ -94,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("metadata", parents=[scope], help="Snapshot metadata measurement + probe")
 
     for name in ("results", "backfill"):
-        p = sub.add_parser(name, parents=[scope], help="Ingest ping results cho [start, end) theo từng giờ")
+        p = sub.add_parser(name, parents=[scope], help="Ingest result ping/traceroute cho [start, end) theo từng giờ")
         p.add_argument("--start", required=True, type=parse_instant)
         p.add_argument("--end", required=True, type=parse_instant)
 

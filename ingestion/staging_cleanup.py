@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from ingestion.logs import log_event
 from ingestion.staging_store import StagingStore
 
-DATA_PREFIXES = ("ping_result_raw", "probe_metadata_raw", "measurement_metadata_raw")
+DATA_PREFIXES = ("ping_result_raw", "traceroute_result_raw", "probe_metadata_raw", "measurement_metadata_raw")
 
 
 def find_orphans(store: StagingStore, min_age: timedelta, now: datetime | None = None) -> tuple[list[str], int]:

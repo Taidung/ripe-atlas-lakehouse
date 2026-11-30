@@ -503,6 +503,89 @@
   },
   {
    "id": 13,
+   "type": "bargauge",
+   "title": "Bất thường mạng ở giờ gần nhất (robust z, RTT/loss tăng)",
+   "description": "Chỉ nhóm đang bất thường ở giờ gần nhất (gold.network_anomaly_hourly). Trống = không có bất thường.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max by (group_name, scope, measurement_id, metric) (ripe_network_anomaly_robust_z{direction=\"up\", run_type=~\"$run_type\"})",
+     "legendFormat": "{{group_name}} ({{scope}}) {{measurement_id}} {{metric}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "orange",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 6
+       }
+      ]
+     },
+     "color": {
+      "mode": "thresholds"
+     }
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 14,
+   "type": "bargauge",
+   "title": "Traceroute: tỷ lệ tới đích (ngày gần nhất)",
+   "description": "5001/5004 = IPv4 K-root/F-root, 6001/6004 = IPv6. Instance anycast không trả lời hop cuối làm tỷ lệ thấp.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 40,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max by (measurement_id) (ripe_traceroute_dst_responded_ratio{run_type=~\"$run_type\"})",
+     "legendFormat": "{{measurement_id}}",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 15,
    "type": "stat",
    "title": "Service health (up)",
    "description": "",
@@ -512,7 +595,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 40,
+    "y": 48,
     "w": 8,
     "h": 8
    },
@@ -551,7 +634,7 @@
    "options": {}
   },
   {
-   "id": 14,
+   "id": 16,
    "type": "stat",
    "title": "Đĩa dữ liệu Docker đã dùng",
    "description": "Giới hạn thật là ổ D: của host; ngưỡng đề xuất 50 GB.",
@@ -561,7 +644,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 40,
+    "y": 48,
     "w": 8,
     "h": 8
    },
@@ -605,7 +688,7 @@
    "options": {}
   },
   {
-   "id": 15,
+   "id": 17,
    "type": "stat",
    "title": "RAM VM Docker đang dùng",
    "description": "",
@@ -615,7 +698,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 40,
+    "y": 48,
     "w": 8,
     "h": 8
    },
@@ -659,7 +742,7 @@
    "options": {}
   },
   {
-   "id": 16,
+   "id": 18,
    "type": "timeseries",
    "title": "CPU VM Docker",
    "description": "",
@@ -669,7 +752,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 48,
+    "y": 56,
     "w": 8,
     "h": 8
    },
@@ -693,7 +776,7 @@
    "options": {}
   },
   {
-   "id": 17,
+   "id": 19,
    "type": "timeseries",
    "title": "Trino: thời gian thực thi truy vấn (5 phút gần nhất)",
    "description": "Độ trễ truy vấn do Superset / SQL client gửi tới Trino.",
@@ -703,7 +786,7 @@
    },
    "gridPos": {
     "x": 8,
-    "y": 48,
+    "y": 56,
     "w": 8,
     "h": 8
    },
@@ -736,7 +819,7 @@
    "options": {}
   },
   {
-   "id": 18,
+   "id": 20,
    "type": "timeseries",
    "title": "Trino: truy vấn đang chạy / thất bại",
    "description": "",
@@ -746,7 +829,7 @@
    },
    "gridPos": {
     "x": 16,
-    "y": 48,
+    "y": 56,
     "w": 8,
     "h": 8
    },

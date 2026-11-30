@@ -27,6 +27,14 @@ vars:
   measurement_ids: [1001, 1004, 2001, 2004]   # Gold: measurement có bản Silver công bố đọc được
   fact_snapshot: 0                # Gold: snapshot công bố của silver.fact_ping_result
   reply_snapshot: 0               # Gold: snapshot công bố của silver.fact_ping_reply
+  # Gold network_anomaly_hourly (ngưỡng đề xuất, chưa hiệu chỉnh trên lịch sử dài; docs/metric-dictionary.md):
+  anomaly_lookback_days: 7        # cửa sổ mức nền: các giờ trong N ngày trước giờ đang xét
+  anomaly_min_same_hour: 4        # đủ N điểm cùng giờ trong ngày -> mức nền theo giờ trong ngày, không thì cả cửa sổ
+  anomaly_min_trailing: 24        # mức nền cả cửa sổ cần tối thiểu N giờ có dữ liệu
+  anomaly_z: 3.5                  # |robust z| tối thiểu
+  anomaly_rtt_min_delta_ms: 10    # RTT: lệch tối thiểu max(N ms, 20% mức nền)
+  anomaly_loss_min_delta_pct: 5   # loss: lệch tối thiểu N điểm phần trăm
+  anomaly_loss_min_excess_packets: 5  # loss: số packet mất chênh với mức nền tối thiểu
 
 models:
   ripe_lakehouse:

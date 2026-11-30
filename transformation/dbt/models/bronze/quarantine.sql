@@ -1,11 +1,12 @@
 {{ config(
     materialized='incremental',
     incremental_strategy='append',
-    tags=['bronze_ping_result_raw', 'bronze_probe_metadata_raw', 'bronze_measurement_metadata_raw'],
+    tags=['bronze_ping_result_raw', 'bronze_traceroute_result_raw', 'bronze_probe_metadata_raw', 'bronze_measurement_metadata_raw'],
     properties={'partitioning': "ARRAY['entity', 'ictrl_dt']", 'format_version': '2'},
 ) }}
 {# Một dòng = một bản ghi bị cách ly vì một lý do, từ một manifest. Đọc bảng kiểm tra của entity đang chạy (var entity). #}
 -- depends_on: {{ ref('bronze_checked_ping_result_raw') }}
+-- depends_on: {{ ref('bronze_checked_traceroute_result_raw') }}
 -- depends_on: {{ ref('bronze_checked_probe_metadata_raw') }}
 -- depends_on: {{ ref('bronze_checked_measurement_metadata_raw') }}
 

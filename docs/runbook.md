@@ -18,7 +18,7 @@ Các lệnh dưới đây chạy từ thư mục gốc repo. Trên Git Bash (Win
 
 | DAG | Lịch (UTC) | Việc |
 |---|---|---|
-| `ripe_atlas_hourly` | `5 * * * *` | Ingest giờ vừa kết thúc + 3 giờ chồng lấn → Bronze → Silver → Gold |
+| `ripe_atlas_hourly` | `5 * * * *` | Ingest giờ vừa kết thúc + 3 giờ chồng lấn (ping + traceroute) → nhánh ping: Bronze → Silver → Gold (gồm mart bất thường); nhánh traceroute: Bronze → `traceroute` (Silver hop + Gold đường đi AS) |
 | `ripe_atlas_daily_metadata` | `20 0 * * *` | Snapshot metadata → Bronze → `silver --repair-unknown` → Gold cho hôm qua và hôm nay (giờ VN) |
 | `ripe_atlas_reconcile` | `30 2 * * *` | Tải lại cả ngày hôm qua (dữ liệu trễ quá 3 giờ) |
 | `ripe_atlas_maintenance` | `30 3 * * *` | Compaction ngày đã đóng; xóa object mồ côi > 48 giờ; xóa log task > 14 ngày |
@@ -36,7 +36,7 @@ Các lệnh dưới đây chạy từ thư mục gốc repo. Trên Git Bash (Win
   (`scheduled`, `reconcile`, `backfill`, `repair`, `manual`). Không truyền thì: `incremental` = `scheduled`,
   `backfill` = `backfill`, còn lại (kể cả `metadata` chạy tay) = `manual`. DAG luôn truyền rõ (`TransformOperator`
   bắt buộc có `run_type`):
-  - hourly: ingest, bronze_results, silver, gold = `scheduled`;
+  - hourly: ingest, bronze_results, silver, gold, bronze_traceroute, traceroute = `scheduled`;
   - daily_metadata: ingest_metadata, bronze_metadata = `scheduled`; `silver_repair_unknown`, `gold_recent_days` = `repair`;
   - reconcile = `reconcile`; backfill = `backfill`; maintenance = `scheduled`.
   Mỗi (stage, `scheduled`) chỉ thuộc một task. Nếu hai task dùng chung, lần thành công của task này che lần thất bại
@@ -195,6 +195,43 @@ Sửa logic, rồi chạy lại:
 ```bash
 docker compose --profile jobs run --rm transform bronze --entity ping_result_raw --start … --end … --reprocess
 ```
+
+<a id="ripe-network-anomaly"></a>
+### Bất thường chất lượng mạng (warning / critical)
+
+Cảnh báo về **mạng được đo**, không phải lỗi pipeline: một quốc gia hoặc nhà mạng có RTT/loss tăng mạnh so với mức nền
+7 ngày trước (`gold.network_anomaly_hourly`, định nghĩa ở docs/metric-dictionary.md mục 4b). Mức độ lấy từ nhãn
+`severity` của series.
+
+1. Xem chart "Bất thường gần đây" trên Superset, hoặc:
+   ```sql
+   SELECT event_hour_local, scope, group_name, country_code, measurement_id, metric, value, baseline_median,
+          robust_z, probes_observed
+   FROM nessie.gold.network_anomaly_hourly
+   WHERE is_anomaly AND direction = 'up' ORDER BY event_hour_utc DESC, robust_z DESC LIMIT 50;
+   ```
+2. Phân loại:
+   - **Nhiều nhóm cùng vùng, cùng giờ** (vd mọi nhà mạng VN tăng RTT): sự cố diện rộng, thường là đứt cáp biển hoặc
+     định tuyến quốc tế. Đối chiếu tin tức, trang trạng thái nhà mạng, và đường đi trong `gold.traceroute_path_hourly`.
+   - **Một nhóm 1 probe:** có thể là sự cố của chính probe (mạng nhà, IPv6 chập chờn). Xem `probes_observed` và chart
+     "Drill-down theo probe".
+   - **Chỉ một target (K-root hoặc F-root):** anycast đổi instance trả lời; không phải sự cố đường truyền chung.
+3. Không có hành động sửa trong pipeline. Ngưỡng báo quá nhiều hoặc quá ít: chỉnh vars `anomaly_*` trong
+   `transformation/dbt/dbt_project.yml`, build lại image transform, rồi chạy lại Gold cho các ngày cần tính lại.
+
+<a id="traceroute-hop-asn"></a>
+### Traceroute: hop chưa có ASN
+
+ASN của IP các hop được tra qua RIPEstat ở cuối mỗi lệnh ingestion có traceroute, cache tại
+`s3://staging/ripe_atlas/ref_ip_asn/ip_asn.csv.gz` và `ref_asn_name/asn_name.csv.gz`. Mỗi lệnh tra tối đa
+`HOP_ASN_MAX_LOOKUPS` IP mới (mặc định 3000; lần đầu có khoảng 3.400 IP, mất khoảng 4 phút). Lỗi tra cứu không làm
+lệnh ingestion thất bại (log `hop_asn_failed`): IP còn thiếu được tra ở lần chạy sau.
+
+- Tỷ lệ hop công khai chưa có ASN: metric `ripe_traceroute_hop_unresolved_ratio`, hoặc
+  `SELECT ip_scope, count(*) FROM nessie.silver.fact_traceroute_hop GROUP BY 1` (`unresolved` = chưa tra kịp).
+- Hop đã tra mới có ASN ở lần chạy `traceroute` kế tiếp (`silver.dim_ip_asn` dựng lại mỗi lần). Muốn cập nhật ngay
+  cho các ngày cũ: `docker compose --profile jobs run --rm transform traceroute --dates <ngày>`.
+- `unannounced` = IP công khai nhưng không prefix nào quảng bá (thường là IXP); không phải lỗi.
 
 ## Log
 

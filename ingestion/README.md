@@ -21,13 +21,14 @@ docker compose --profile jobs run --rm ingestion incremental
 | File | Vai trò |
 |---|---|
 | `cli.py` | Phân tích tham số dòng lệnh, gọi job tương ứng (`__main__.py` chỉ chuyển tiếp sang đây) |
-| `settings.py` | Hằng số nghiệp vụ (4 measurement) và tham số vận hành đọc từ biến môi trường |
+| `settings.py` | Hằng số nghiệp vụ (4 measurement ping, 4 traceroute) và tham số vận hành đọc từ biến môi trường |
 | `time_windows.py` | Cửa sổ `[start, end)` theo giờ, quy tắc biên của API results |
 | `probe_sets.py` | Đọc tập probe có phiên bản (`probe_set_version`) |
 | `api_client.py` | HTTP client: retry có giới hạn, backoff kèm jitter, tôn trọng `Retry-After`; `iter_probe_pages` đi hết các trang `probes/` |
 | `result_records.py` | Body API → record staging; phân loại delta (mới / trùng / đổi nội dung) |
 | `staging_store.py` | Ghi object qua dlt; ghi manifest (commit marker) và hash index |
 | `jobs.py` | Ghép tất cả lại: một job cho mỗi `(measurement_id, cửa sổ 1 giờ)`; job snapshot metadata probe/measurement |
+| `hop_asn.py` | Tra ASN cho IP hop traceroute qua RIPEstat, cache CSV trên staging (`ref_ip_asn/`, `ref_asn_name/`) |
 | `staging_cleanup.py` | Dọn object mồ côi do lượt chạy bị ngắt giữa chừng |
 | `metrics.py`, `logs.py` | Metric đẩy lên Pushgateway; log JSON từng dòng ra stderr |
 

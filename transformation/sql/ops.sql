@@ -15,6 +15,34 @@ CREATE TABLE IF NOT EXISTS staging.ripe_atlas.ping_result_raw (
   partitioned_by = ARRAY['window_date', 'window_hour', 'msm_id']
 );
 
+CREATE TABLE IF NOT EXISTS staging.ripe_atlas.traceroute_result_raw (
+  measurement_id bigint, probe_id bigint, event_ts bigint, parse_status varchar, raw_json varchar, raw_sha256 varchar,
+  line_no bigint, request_index bigint, change_type varchar, run_id varchar, fetched_at varchar,
+  "_dlt_load_id" varchar, "_dlt_id" varchar,
+  window_date varchar, window_hour varchar, msm_id varchar
+) WITH (
+  format = 'JSON',
+  external_location = 's3://staging/ripe_atlas/traceroute_result_raw',
+  partitioned_by = ARRAY['window_date', 'window_hour', 'msm_id']
+);
+
+-- Cache tra cứu do ingestion/hop_asn.py ghi (một file CSV gzip mỗi bảng, ghi đè cả file). Hive CSV chỉ nhận varchar.
+CREATE TABLE IF NOT EXISTS staging.ripe_atlas.ref_ip_asn (
+  ip varchar, asn varchar, prefix varchar, looked_up_at varchar
+) WITH (
+  format = 'CSV',
+  external_location = 's3://staging/ripe_atlas/ref_ip_asn',
+  skip_header_line_count = 1
+);
+
+CREATE TABLE IF NOT EXISTS staging.ripe_atlas.ref_asn_name (
+  asn varchar, holder varchar, looked_up_at varchar
+) WITH (
+  format = 'CSV',
+  external_location = 's3://staging/ripe_atlas/ref_asn_name',
+  skip_header_line_count = 1
+);
+
 CREATE TABLE IF NOT EXISTS staging.ripe_atlas.probe_metadata_raw (
   entity_id bigint, fetch_status varchar, raw_json varchar, raw_sha256 varchar, raw_encoding varchar, is_public boolean,
   observed_at varchar, request_index bigint, run_id varchar, "_dlt_load_id" varchar, "_dlt_id" varchar,

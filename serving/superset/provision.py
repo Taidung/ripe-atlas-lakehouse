@@ -102,6 +102,51 @@ EXTRA_METRICS = {
             "d3format": ",d",
         },
     ],
+    "anomaly": [
+        {
+            "metric_name": "anomalies_up",
+            "verbose_name": "Số bất thường (RTT/loss tăng)",
+            "expression": "COUNT_IF(is_anomaly AND direction = 'up')",
+            "d3format": ",d",
+        },
+        {
+            "metric_name": "anomalies_critical",
+            "verbose_name": "Số bất thường critical",
+            "expression": "COUNT_IF(is_anomaly AND severity = 'critical')",
+            "d3format": ",d",
+        },
+        {
+            "metric_name": "max_robust_z",
+            "verbose_name": "Robust z lớn nhất",
+            "expression": "MAX(robust_z)",
+            "d3format": ".1f",
+        },
+    ],
+    "traceroute": [
+        {"metric_name": "traces", "verbose_name": "Số traceroute", "expression": "SUM(traces)", "d3format": ",d"},
+        {
+            "metric_name": "dst_responded_pct",
+            "verbose_name": "Tỷ lệ traceroute tới đích (%)",
+            "expression": "100 * CAST(SUM(traces_dst_responded) AS DOUBLE) / NULLIF(SUM(traces), 0)",
+            "d3format": ".1f",
+        },
+        {
+            "metric_name": "dst_rtt_ms",
+            "verbose_name": "RTT tới đích (ms, traceroute)",
+            "expression": "SUM(dst_rtt_sum_ms) / NULLIF(SUM(dst_rtt_count), 0)",
+            "d3format": ".1f",
+        },
+        {
+            "metric_name": "hop_count_mean",
+            "verbose_name": "Số hop trung bình",
+            "expression": "CAST(SUM(hop_count_sum) AS DOUBLE) / NULLIF(SUM(traces), 0)",
+            "d3format": ".1f",
+        },
+        {"metric_name": "probes_traced", "verbose_name": "Số probe", "expression": "COUNT(DISTINCT probe_id)", "d3format": ",d"},
+    ],
+    "as_link": [
+        {"metric_name": "link_traces", "verbose_name": "Số traceroute qua cạnh", "expression": "SUM(traces)", "d3format": ",d"},
+    ],
 }
 
 DATASETS = {
@@ -114,6 +159,18 @@ DATASETS = {
     "quality_hourly_target": {"metric_groups": ["quality"], "desc": "Gold: giờ × cohort × measurement."},
     "rtt_histogram_hourly": {"metric_groups": ["histogram"], "desc": "Gold: histogram RTT log-bucket (tỉ lệ 1.02); percentile gộp được."},
     "ipv4_ipv6_paired_hourly": {"metric_groups": ["paired"], "desc": "Gold: cặp IPv4/IPv6 cùng probe, cùng target, |dt| <= 120 s."},
+    "network_anomaly_hourly": {
+        "metric_groups": ["anomaly"],
+        "desc": "Gold: bất thường RTT/loss theo giờ × quốc gia/ASN so với mức nền 7 ngày (robust z; ngưỡng đề xuất).",
+    },
+    "traceroute_path_hourly": {
+        "metric_groups": ["traceroute"],
+        "desc": "Gold: đường đi AS của traceroute theo giờ × probe; tỷ lệ tới đích, RTT tới đích, RTT khi vào từng AS.",
+    },
+    "traceroute_as_link_hourly": {
+        "metric_groups": ["as_link"],
+        "desc": "Gold: cạnh AS -> AS theo bước trên đường đi traceroute, theo quốc gia probe (Sankey).",
+    },
     "coverage_hourly": {"metric_groups": ["coverage"], "desc": "Gold: lưới đủ 24 giờ × cohort × measurement; completeness là ước tính."},
     "v_pipeline_status": {"sql": "datasets/v_pipeline_status.sql", "metric_groups": [], "desc": "Độ tươi và trạng thái công bố."},
     "v_degraded_groups": {
@@ -226,6 +283,8 @@ def charts(ds: dict) -> list[dict]:
         ds["coverage_hourly"]["id"],
     )
     A, ST, DG = ds["quality_hourly_asn"]["id"], ds["v_pipeline_status"]["id"], ds["v_degraded_groups"]["id"]
+    AN = ds["network_anomaly_hourly"]["id"]
+    TP, TL = ds["traceroute_path_hourly"]["id"], ds["traceroute_as_link_hourly"]["id"]
     out = []
 
     def big(name, ds_id, metric, fmt, desc, filters=None):
@@ -466,6 +525,66 @@ def charts(ds: dict) -> list[dict]:
         "ASN theo af của measurement (asn_v4 / asn_v6); -1 = chưa biết. "
         "Tên và loại mạng: viết tay cho VN, còn lại từ PeeringDB/RIPEstat (seed asn_info).",
     )
+    # Hàng 6a: bất thường so với mức nền (gold.network_anomaly_hourly)
+    up = [("direction", "==", "up")]
+    form_an = {
+        "viz_type": "echarts_timeseries_bar",
+        "x_axis": TIME_COL,
+        "time_grain_sqla": "PT1H",
+        "metrics": ["anomalies_up"],
+        "groupby": ["metric"],
+        "adhoc_filters": [],
+        "time_range": "No filter",
+        "row_limit": 10000,
+        "show_legend": True,
+        "stack": "Stack",
+        "rich_tooltip": True,
+        "y_axis_format": ",d",
+    }
+    out.append(
+        (
+            "Số bất thường (RTT/loss tăng) theo giờ",
+            AN,
+            form_an,
+            query_context(AN, form_an, [axis(TIME_COL), "metric"], ["anomalies_up"], row_limit=10000),
+            "Số cặp (quốc gia hoặc ASN × measurement) lệch mạnh so với mức nền 7 ngày trước. Cột cao bất thường ở nhiều "
+            "nhóm cùng lúc = sự cố diện rộng (vd đứt cáp biển).",
+        )
+    )
+    anomaly_cols = [
+        TIME_COL,
+        "scope",
+        "group_name",
+        "country_code",
+        "measurement_id",
+        "target",
+        "af",
+        "metric",
+        "value",
+        "baseline_median",
+        "robust_z",
+        "severity",
+        "probes_observed",
+        "baseline_kind",
+    ]
+    raw(
+        "Bất thường nhà mạng Việt Nam",
+        AN,
+        anomaly_cols,
+        TIME_COL,
+        "Nhà mạng (ASN) của probe đặt tại VN có RTT hoặc loss tăng mạnh so với mức nền. Nhiều nhà mạng chỉ có 1 probe.",
+        filters=[*up, ("country_code", "==", "VN"), ("scope", "==", "asn")],
+    )
+    raw(
+        "Bất thường gần đây (RTT/loss tăng)",
+        AN,
+        anomaly_cols,
+        TIME_COL,
+        "Mọi quốc gia/ASN: robust z ≥ 3,5 và lệch đủ lớn (RTT ≥ max(10 ms, 20%), loss ≥ 5 điểm % và ≥ 5 packet). "
+        "Mức nền: trung vị cùng giờ trong ngày (đủ 4 ngày) hoặc mọi giờ trong 7 ngày trước.",
+        limit=1000,
+        filters=up,
+    )
     # Hàng 6b: nhà mạng Việt Nam
     vn = [("country_code", "==", "VN")]
     table(
@@ -506,6 +625,51 @@ def charts(ds: dict) -> list[dict]:
             ),
             "RTT theo packet tới K-root/F-root từ probe đặt tại VN; màu theo loại mạng. Xem số probe ở bảng bên cạnh.",
         )
+    )
+    # Hàng 6c: traceroute (đường đi theo AS)
+    form_sk = {
+        "viz_type": "sankey_v2",
+        "source": "from_node",
+        "target": "to_node",
+        "metric": "link_traces",
+        "adhoc_filters": [adhoc(*f) for f in vn],
+        "time_range": "No filter",
+        "row_limit": 1000,
+    }
+    out.append(
+        (
+            "Đường đi AS từ Việt Nam tới K-root/F-root (traceroute)",
+            TL,
+            form_sk,
+            query_context(
+                TL,
+                form_sk,
+                ["from_node", "to_node"],
+                ["link_traces"],
+                row_limit=1000,
+                filters=[{"col": f[0], "op": f[1], "val": f[2]} for f in vn],
+            ),
+            "Mỗi node = '<bước>. <AS>'; độ dày = số traceroute đi qua. Bước 1 là AS của probe. Hop không có ASN "
+            "(timeout, IP private, IXP) bị bỏ qua. Lọc target/af để tách K-root, F-root, IPv4, IPv6.",
+        )
+    )
+    table(
+        "Đường đi AS theo nhà mạng Việt Nam (traceroute)",
+        TP,
+        ["source_as_name", "target", "af", "as_path_names"],
+        ["traces", "probes_traced", "dst_responded_pct", "dst_rtt_ms", "hop_count_mean"],
+        "traces",
+        "Đường đi theo AS từ nhà mạng của probe tới root server. Tỷ lệ tới đích thấp không hẳn là lỗi: nhiều instance "
+        "anycast (vd F-root qua Cloudflare) không trả lời gói traceroute ở hop cuối.",
+        filters=vn,
+    )
+    table(
+        "Traceroute theo quốc gia",
+        TP,
+        ["country_code", "target", "af"],
+        ["traces", "probes_traced", "dst_responded_pct", "dst_rtt_ms", "hop_count_mean"],
+        "traces",
+        "RTT tới đích từ traceroute (gói UDP, 30 phút/lần) có thể khác RTT ping (ICMP, 4 phút/lần).",
     )
     # Hàng 7: IPv4 / IPv6
     form_bar = {
@@ -629,7 +793,11 @@ LAYOUT = [  # (row of chart names, height)
     (["p95 RTT theo target và address family", "Tỷ lệ result có phản hồi theo target và af"], 50),
     (["Heatmap packet loss: quốc gia × giờ"], 90),
     (["Quốc gia / ASN suy giảm (so cùng probe)", "Chất lượng theo ASN"], 60),
+    (["Số bất thường (RTT/loss tăng) theo giờ", "Bất thường nhà mạng Việt Nam"], 60),
+    (["Bất thường gần đây (RTT/loss tăng)"], 70),
     (["Nhà mạng Việt Nam", "RTT trung bình theo nhà mạng Việt Nam"], 60),
+    (["Đường đi AS từ Việt Nam tới K-root/F-root (traceroute)"], 90),
+    (["Đường đi AS theo nhà mạng Việt Nam (traceroute)", "Traceroute theo quốc gia"], 70),
     (["RTT IPv4 vs IPv6 trên cặp cùng probe", "So sánh IPv4/IPv6 theo cặp (paired cohort)"], 50),
     (["Độ đầy đủ ước tính theo measurement", "Tình trạng xử lý theo giờ"], 60),
     (["Drill-down theo probe"], 70),
@@ -647,6 +815,10 @@ NOTES = """### Đọc dashboard đúng cách
 - p50/p95/p99 tính **theo packet** từ histogram log-bucket, xấp xỉ (sai số đo ≤ ~1,6%).
 - Thời gian theo giờ **Asia/Ho_Chi_Minh**. Cache 5 phút: số liệu có thể trễ tối đa 5 phút so với Gold.
 - Ngưỡng "suy giảm" và SLO độ tươi là **cấu hình đề xuất**.
+- **Bất thường** so mỗi giờ với mức nền 7 ngày trước của chính nhóm đó (robust z-score, cần ≥ 1 ngày lịch sử).
+  Nhiều nhóm bất thường cùng giờ thường là sự cố diện rộng; một nhóm 1 probe bất thường có thể chỉ là sự cố của probe đó.
+- **Traceroute** (built-in 5001/5004/6001/6004, 30 phút/lần) cho biết gói tin đi qua những AS nào. ASN của hop tra qua
+  RIPEstat; hop timeout, IP private hay IXP không có ASN nên bị bỏ khỏi đường đi. Đường đi AS không cho biết thành phố.
 """
 
 

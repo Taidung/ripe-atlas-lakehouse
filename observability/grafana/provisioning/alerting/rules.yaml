@@ -190,3 +190,51 @@ groups:
         annotations:
           summary: "{{ $values.A.Value }} bản ghi {{ $labels.entity }} bị cách ly ở lần nạp Bronze gần nhất"
           runbook_url: "docs/runbook.md#ripe-quarantine"
+
+      - uid: ripe-network-anomaly
+        title: "Bất thường chất lượng mạng (RTT/loss tăng)"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # Gold hằng giờ chỉ đẩy series cho nhóm (quốc gia / nhà mạng) đang bất thường ở giờ gần nhất, giá trị = robust z
+              # so với mức nền N ngày trước (gold.network_anomaly_hourly). Chỉ cảnh báo chiều tăng: RTT tăng hoặc loss tăng.
+              expr: >-
+                max by (probe_set_version, scope, group_key, group_name, country_code, measurement_id, metric, severity)
+                (ripe_network_anomaly_robust_z{run_type="scheduled", direction="up"})
+          - refId: B
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: B
+              instant: true
+              expr: >-
+                max by (probe_set_version, scope, group_key, group_name, country_code, measurement_id, metric, severity)
+                (ripe_network_anomaly_value{run_type="scheduled", direction="up"})
+          - refId: D
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: D
+              instant: true
+              expr: >-
+                max by (probe_set_version, scope, group_key, group_name, country_code, measurement_id, metric, severity)
+                (ripe_network_anomaly_baseline{run_type="scheduled", direction="up"})
+          - refId: C
+            datasourceUid: __expr__
+            model: {refId: C, type: threshold, expression: A, conditions: [{evaluator: {type: gt, params: [0]}}]}
+        noDataState: OK
+        execErrState: Error
+        for: 0m
+        # Mức độ lấy từ nhãn `severity` của series (warning | critical, xem docs/metric-dictionary.md).
+        labels: {team: network-quality}
+        annotations:
+          summary: >-
+            {{ $labels.group_name }} ({{ $labels.scope }}, {{ $labels.country_code }}) / measurement {{ $labels.measurement_id }}:
+            {{ $labels.metric }} = {{ printf "%.1f" $values.B.Value }}, mức nền {{ printf "%.1f" $values.D.Value }}
+            (robust z {{ printf "%.1f" $values.A.Value }})
+          runbook_url: "docs/runbook.md#ripe-network-anomaly"

@@ -11,10 +11,16 @@ sources:
     tables:
       - name: ping_result_raw
         description: Một dòng = một result ping đã stage (window_date/window_hour theo giờ VN, msm_id).
+      - name: traceroute_result_raw
+        description: Một dòng = một result traceroute đã stage (cùng layout với ping_result_raw).
       - name: probe_metadata_raw
         description: Một dòng = một snapshot metadata probe (partition ictrl_dt).
       - name: measurement_metadata_raw
         description: Một dòng = một snapshot metadata measurement (partition ictrl_dt).
+      - name: ref_ip_asn
+        description: Cache IP hop -> ASN (RIPEstat network-info), CSV do ingestion/hop_asn.py ghi; mọi cột varchar.
+      - name: ref_asn_name
+        description: Cache ASN -> tên đăng ký (RIPEstat as-overview), CSV do ingestion/hop_asn.py ghi; mọi cột varchar.
 
   - name: runner
     description: Bảng runner ghi vào schema tạm của lượt chạy trước khi gọi dbt (mẫu DDL work.* trong transformation/sql/ops.sql).

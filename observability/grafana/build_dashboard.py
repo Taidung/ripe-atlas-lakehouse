@@ -155,6 +155,28 @@ panel(
     w=12,
 )
 row_break()
+panel(
+    "Bất thường mạng ở giờ gần nhất (robust z, RTT/loss tăng)",
+    "bargauge",
+    [
+        (
+            f'max by (group_name, scope, measurement_id, metric) (ripe_network_anomaly_robust_z{{direction="up", {RT}}})',
+            "{{group_name}} ({{scope}}) {{measurement_id}} {{metric}}",
+        )
+    ],
+    w=12,
+    thresholds=[(None, "orange"), (6, "red")],
+    desc="Chỉ nhóm đang bất thường ở giờ gần nhất (gold.network_anomaly_hourly). Trống = không có bất thường.",
+)
+panel(
+    "Traceroute: tỷ lệ tới đích (ngày gần nhất)",
+    "bargauge",
+    [(f"max by (measurement_id) (ripe_traceroute_dst_responded_ratio{{{RT}}})", "{{measurement_id}}")],
+    w=12,
+    unit="percentunit",
+    desc="5001/5004 = IPv4 K-root/F-root, 6001/6004 = IPv6. Instance anycast không trả lời hop cuối làm tỷ lệ thấp.",
+)
+row_break()
 # --- Hàng 4: hạ tầng
 panel("Service health (up)", "stat", [("min by (job) (up)", "{{job}}")], w=8, thresholds=[(None, "red"), (1, "green")])
 panel(
