@@ -15,6 +15,17 @@ dependencies = [
 dev = [
     "pytest==8.3.5",
     "ruff==0.17.5",
+    # test bộ kiểm tra SQL và bộ chấm của text-to-SQL (tests/text2sql), không cần Gemini/Trino
+    "sqlglot==30.32.0",
+    "pyyaml==6.0.3",
+]
+# Image ripe-atlas-text2sql (serving/text2sql/Dockerfile): hỏi đáp bằng ngôn ngữ tự nhiên trên Gold. `uv sync --only-group text2sql`.
+text2sql = [
+    "google-genai==3.6.1",
+    "sqlglot==30.32.0",
+    "streamlit==1.67.0",
+    "trino==0.340.0",
+    "pyyaml==6.0.3",
 ]
 # Image ripe-atlas-transform (transformation/Dockerfile): runner + dbt trên Trino. Cài bằng `uv sync --only-group transform`.
 transform = [
@@ -26,8 +37,8 @@ transform = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/ingestion", "tests/transformation"]
-pythonpath = [".", "transformation"]
+testpaths = ["tests/ingestion", "tests/transformation", "tests/text2sql"]
+pythonpath = [".", "transformation", "serving/text2sql"]
 markers = [
     "live: gọi RIPE Atlas API thật (chạy riêng, không chạy trong PR checks)",
     "integration: cần stack Docker đang chạy",
@@ -44,4 +55,4 @@ select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["B008", "UP017"]  # E501 bật: dòng tối đa 140 ký tự (line-length)
 
 [tool.ruff.lint.isort]
-known-first-party = ["ingestion", "lakehouse", "ripe_atlas", "provision", "tests"]
+known-first-party = ["ingestion", "lakehouse", "ripe_atlas", "provision", "t2s", "tests"]

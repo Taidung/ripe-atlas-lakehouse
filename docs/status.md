@@ -468,6 +468,21 @@ Ghi chú khi làm lại: `remove_orphan_files` không cho ngưỡng dưới 24 g
 - Superset 31 chart (thêm 6), Grafana thêm 2 panel; 74 unit test đạt; `dbt parse` OK.
 - Chưa làm: chạy DAG mới qua Airflow (mới chạy từng lệnh bằng tay); hiệu chỉnh ngưỡng bất thường trên lịch sử dài.
 
+## Phiên 2026-12-01: Text-to-SQL
+
+- `serving/text2sql/`: Gemini (`google-genai`, JSON theo schema, temperature 0) sinh SQL. Ngữ cảnh lấy từ guide viết
+  tay, schema Gold thật, `config/metrics.json` và `docs/sql-examples.md`. SQL được kiểm tra bằng `sqlglot` (một
+  SELECT, chỉ `nessie.gold`, tự thêm LIMIT), chạy bằng user Trino chỉ đọc, tự sửa tối đa 3 lần. Giao diện Streamlit
+  (profile `text2sql`, cổng 8501).
+- Bộ đánh giá 37 câu tiếng Việt có SQL đáp án (30 dev, 7 holdout), chấm theo kết quả chạy. `--oracle` đạt 37/37,
+  tức bộ chấm và mọi SQL đáp án chạy được. 20 unit test offline mới; tổng 92 test đạt.
+- Đánh giá thật với `gemini-3.5-flash-lite`:
+  - v1: dev 26/30;
+  - v2 (thêm quy tắc thời gian, hình dạng kết quả, nhóm chưa biết): dev 26/30 và 28/30 qua hai lần chạy, holdout
+    7 câu mới 7/7.
+  Mọi SQL sinh ra đều chạy được, nên lỗi còn lại đều sai về ý nghĩa (đếm sai đơn vị, thêm chiều). Chi tiết ở
+  `serving/text2sql/README.md`.
+
 ## Đối chiếu tiêu chí nghiệm thu cuối
 
 | Tiêu chí | Trạng thái |

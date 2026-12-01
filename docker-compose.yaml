@@ -278,6 +278,34 @@ services:
     networks:
       - lakehouse
 
+  # Hỏi đáp bằng ngôn ngữ tự nhiên trên Gold (Gemini -> SQL đã kiểm tra -> Trino, user chỉ đọc). Cần GEMINI_API_KEY.
+  # Đánh giá độ chính xác: docker compose --profile text2sql run --rm text2sql python -m t2s.evaluate
+  text2sql:
+    logging: *default-logging
+    build:
+      context: .
+      dockerfile: serving/text2sql/Dockerfile
+    image: ripe-atlas-text2sql:0.1
+    profiles: ["text2sql", "all"]
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      TRINO_HOST: trino
+      TRINO_PORT: "8080"
+      TRINO_USER: text2sql
+    volumes:
+      # Kết quả đánh giá ghi ra repo để đưa vào báo cáo.
+      - ./serving/text2sql/eval/results:/app/serving/text2sql/eval/results
+    mem_limit: 768m
+    depends_on:
+      trino:
+        condition: service_healthy
+    networks:
+      - lakehouse
+
   # ---------------------------------------------------------------- orchestration
   airflow-db:
     logging: *default-logging

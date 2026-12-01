@@ -80,6 +80,7 @@ python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).dec
 |---|---|---|
 | `docker compose up -d` | core: SeaweedFS, Nessie + Postgres, Trino | ≈ 4,5 GB (Trino ≈ 2,9 GB, giới hạn 3 GB) |
 | `docker compose --profile analytics up -d` | core + Superset | thêm Superset + Postgres của nó |
+| `docker compose --profile text2sql up -d` | core + hỏi đáp text-to-SQL (cần `GEMINI_API_KEY`) | giới hạn 768 MB |
 | `docker compose --profile all up -d` | toàn bộ service đã khai báo | — |
 
 Profile `jobs` chứa container `ingestion` và `transform`, dùng qua `docker compose --profile jobs run --rm <service> ...`. Profile `orchestration` (Airflow) và `monitoring` (Prometheus/Grafana) ở mục 6–7. **Không đủ RAM để bật tất cả cùng lúc trên máy 16 GB**; xem `docs/test-report.md` §3.
@@ -89,6 +90,7 @@ Cổng truy cập:
 | Service | Địa chỉ |
 |---|---|
 | Superset | http://localhost:8088 (user `admin`, mật khẩu `SUPERSET_ADMIN_PASSWORD` trong `.env`) |
+| Text-to-SQL | http://localhost:8501 |
 | Trino | http://localhost:8081 |
 | Nessie | http://localhost:19120 |
 | SeaweedFS S3 | http://localhost:8333 |
@@ -222,6 +224,19 @@ Import vào một Superset khác (Dashboards → Import, hoặc dùng CLI):
 ```bash
 docker compose exec -T superset superset import-dashboards -p /app/project/export/global_network_quality.zip -u admin
 ```
+
+### Hỏi đáp bằng ngôn ngữ tự nhiên (text-to-SQL)
+
+Câu hỏi tiếng Việt → Gemini sinh SQL → kiểm tra (chỉ một SELECT trên `nessie.gold`) → Trino (user chỉ đọc) → bảng và
+biểu đồ. SQL lỗi thì gửi lỗi lại cho Gemini sửa, tối đa 3 lần. Cần `GEMINI_API_KEY` trong `.env` (miễn phí tại
+https://aistudio.google.com/apikey).
+
+```bash
+docker compose --profile text2sql up -d --build text2sql      # http://localhost:8501
+docker compose --profile text2sql run --rm text2sql python -m t2s.evaluate   # đánh giá trên 37 câu hỏi có đáp án
+```
+
+Thiết kế, cách chấm và giới hạn: `serving/text2sql/README.md`.
 
 ### Test
 

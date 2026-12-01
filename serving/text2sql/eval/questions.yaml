@@ -1,0 +1,387 @@
+# Bộ câu hỏi đánh giá text-to-SQL. Mỗi câu có SQL đáp án viết tay (đã chạy được trên Trino).
+# Không trùng với ví dụ đưa vào prompt (docs/sql-examples.md, mục Gold), để không đo nhầm khả năng "chép đáp án".
+# Chấm theo kết quả chạy (execution accuracy), không so chuỗi SQL: xem t2s/evaluate.py.
+#   order: true  -> thứ tự dòng phải đúng (câu hỏi xếp hạng / top-k)
+#   level: easy | medium | hard (độ khó ước lượng: số bảng, phép gộp, điều kiện thời gian)
+- id: q01
+  category: kpi
+  level: easy
+  question: Tổng số result ping của cohort dev-200-v2 trong ngày 26/11/2026 là bao nhiêu?
+  sql: |
+    SELECT sum(results_total) AS results
+    FROM nessie.gold.quality_hourly_target
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-26'
+
+- id: q02
+  category: kpi
+  level: easy
+  question: Packet loss (%) chung của IPv6 trong ngày 26/11/2026?
+  sql: |
+    SELECT 100 * CAST(sum(packets_lost) AS double) / nullif(sum(packets_sent), 0) AS packet_loss_pct
+    FROM nessie.gold.quality_hourly_target
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-26' AND af = 6
+
+- id: q03
+  category: kpi
+  level: easy
+  question: RTT trung bình tới F-root qua IPv4 ngày 25/11/2026 là bao nhiêu ms?
+  sql: |
+    SELECT sum(rtt_sum_ms) / nullif(sum(rtt_count), 0) AS rtt_mean_ms
+    FROM nessie.gold.quality_hourly_target
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-25' AND af = 4 AND target = 'f.root-servers.net'
+
+- id: q04
+  category: kpi
+  level: medium
+  question: Mỗi ngày có dữ liệu, RTT trung bình và packet loss của toàn bộ ping là bao nhiêu? Sắp theo ngày.
+  order: true
+  sql: |
+    SELECT ictrl_dt,
+           sum(rtt_sum_ms) / nullif(sum(rtt_count), 0) AS rtt_mean_ms,
+           100 * CAST(sum(packets_lost) AS double) / nullif(sum(packets_sent), 0) AS packet_loss_pct
+    FROM nessie.gold.quality_hourly_target
+    WHERE probe_set_version = 'dev-200-v2'
+    GROUP BY ictrl_dt ORDER BY ictrl_dt
+
+- id: q05
+  category: kpi
+  level: medium
+  question: Tỷ lệ result có phản hồi (%) theo từng measurement trong ngày 26/11/2026.
+  sql: |
+    SELECT measurement_id,
+           100 * CAST(sum(results_with_response) AS double) / nullif(sum(results_measured), 0) AS response_rate_pct
+    FROM nessie.gold.quality_hourly_target
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-26'
+    GROUP BY measurement_id
+
+- id: q06
+  category: thoi_gian
+  level: medium
+  question: Giờ nào (giờ Việt Nam) trong ngày 26/11/2026 có RTT trung bình IPv4 tới K-root cao nhất?
+  order: true
+  sql: |
+    SELECT event_hour_local, sum(rtt_sum_ms) / nullif(sum(rtt_count), 0) AS rtt_mean_ms
+    FROM nessie.gold.quality_hourly_target
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-26' AND af = 4 AND target = 'k.root-servers.net'
+    GROUP BY event_hour_local ORDER BY rtt_mean_ms DESC LIMIT 1
+
+- id: q07
+  category: thoi_gian
+  level: medium
+  question: Packet loss theo từng giờ (giờ VN) của IPv6 ngày 25/11/2026, sắp theo giờ.
+  order: true
+  sql: |
+    SELECT event_hour_local, 100 * CAST(sum(packets_lost) AS double) / nullif(sum(packets_sent), 0) AS packet_loss_pct
+    FROM nessie.gold.quality_hourly_target
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-25' AND af = 6
+    GROUP BY event_hour_local ORDER BY event_hour_local
+
+- id: q08
+  category: quoc_gia
+  level: easy
+  question: Có bao nhiêu quốc gia (không tính quốc gia chưa biết) có probe gửi kết quả ping ngày 26/11/2026?
+  sql: |
+    SELECT count(DISTINCT country_code) AS countries
+    FROM nessie.gold.quality_hourly_country
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-26' AND country_code <> 'ZZ'
+
+- id: q09
+  category: quoc_gia
+  level: medium
+  question: 5 quốc gia có RTT trung bình IPv4 thấp nhất trên toàn bộ dữ liệu, chỉ xét quốc gia có ít nhất 1000 reply.
+  order: true
+  sql: |
+    SELECT country_code, sum(rtt_sum_ms) / nullif(sum(rtt_count), 0) AS rtt_mean_ms
+    FROM nessie.gold.quality_hourly_country
+    WHERE probe_set_version = 'dev-200-v2' AND af = 4 AND country_code <> 'ZZ'
+    GROUP BY country_code HAVING sum(rtt_count) >= 1000
+    ORDER BY rtt_mean_ms ASC LIMIT 5
+
+- id: q10
+  category: quoc_gia
+  level: medium
+  question: Packet loss IPv4 và IPv6 của Việt Nam trên toàn bộ dữ liệu là bao nhiêu?
+  sql: |
+    SELECT af, 100 * CAST(sum(packets_lost) AS double) / nullif(sum(packets_sent), 0) AS packet_loss_pct
+    FROM nessie.gold.quality_hourly_country
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN'
+    GROUP BY af
+
+- id: q11
+  category: quoc_gia
+  level: hard
+  question: Quốc gia nào có nhiều probe nhất trong cohort (đếm probe phân biệt có kết quả), top 5?
+  order: true
+  sql: |
+    SELECT country_code, count(DISTINCT probe_id) AS probes
+    FROM nessie.gold.quality_hourly_probe
+    WHERE probe_set_version = 'dev-200-v2' AND country_code <> 'ZZ'
+    GROUP BY country_code ORDER BY probes DESC, country_code LIMIT 5
+
+- id: q12
+  category: nha_mang
+  level: medium
+  question: RTT trung bình tới K-root qua IPv4 của từng nhà mạng truy cập (ISP) ở Việt Nam, từ thấp đến cao.
+  order: true
+  sql: |
+    SELECT isp_name, sum(rtt_sum_ms) / nullif(sum(rtt_count), 0) AS rtt_mean_ms
+    FROM nessie.gold.quality_hourly_probe
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN' AND isp_type = 'ISP'
+      AND af = 4 AND target = 'k.root-servers.net'
+    GROUP BY isp_name ORDER BY rtt_mean_ms
+
+- id: q13
+  category: nha_mang
+  level: easy
+  question: Việt Nam có bao nhiêu probe thuộc từng loại mạng (ISP, Hosting/DC, ...)?
+  sql: |
+    SELECT isp_type, count(DISTINCT probe_id) AS probes
+    FROM nessie.gold.quality_hourly_probe
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN'
+    GROUP BY isp_type
+
+- id: q14
+  category: nha_mang
+  level: hard
+  question: Nhà mạng Việt Nam nào có packet loss cao nhất ngày 26/11/2026 (tính cả IPv4 và IPv6, chỉ nhà mạng gửi ít nhất 200 packet)?
+  order: true
+  sql: |
+    SELECT isp_name, 100 * CAST(sum(packets_lost) AS double) / nullif(sum(packets_sent), 0) AS packet_loss_pct
+    FROM nessie.gold.quality_hourly_probe
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN' AND ictrl_dt = DATE '2026-11-26' AND asn <> -1
+    GROUP BY isp_name HAVING sum(packets_sent) >= 200
+    ORDER BY packet_loss_pct DESC LIMIT 1
+
+- id: q15
+  category: nha_mang
+  level: medium
+  question: RTT trung bình IPv4 tới K-root của ASN 7552 (Viettel) trên toàn bộ dữ liệu?
+  sql: |
+    SELECT sum(rtt_sum_ms) / nullif(sum(rtt_count), 0) AS rtt_mean_ms
+    FROM nessie.gold.quality_hourly_asn
+    WHERE probe_set_version = 'dev-200-v2' AND asn = 7552 AND af = 4 AND target = 'k.root-servers.net'
+
+- id: q16
+  category: percentile
+  level: medium
+  question: p50 và p99 RTT theo packet của IPv6 tới F-root trên toàn bộ dữ liệu?
+  sql: |
+    SELECT approx_percentile(bucket_rep_ms, reply_count, 0.5) AS rtt_p50_ms,
+           approx_percentile(bucket_rep_ms, reply_count, 0.99) AS rtt_p99_ms
+    FROM nessie.gold.rtt_histogram_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND af = 6 AND target = 'f.root-servers.net'
+
+- id: q17
+  category: percentile
+  level: hard
+  question: p95 RTT IPv4 của Việt Nam theo từng ngày, sắp theo ngày.
+  order: true
+  sql: |
+    SELECT ictrl_dt, approx_percentile(bucket_rep_ms, reply_count, 0.95) AS rtt_p95_ms
+    FROM nessie.gold.rtt_histogram_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND af = 4 AND country_code = 'VN'
+    GROUP BY ictrl_dt ORDER BY ictrl_dt
+
+- id: q18
+  category: ipv4_ipv6
+  level: medium
+  question: Trên các cặp đo cùng probe, RTT IPv6 chênh so với IPv4 bao nhiêu ms theo từng target?
+  sql: |
+    SELECT target,
+           sum(v6_rtt_sum_ms) / nullif(sum(v6_rtt_count), 0) - sum(v4_rtt_sum_ms) / nullif(sum(v4_rtt_count), 0) AS delta_ms
+    FROM nessie.gold.ipv4_ipv6_paired_hourly
+    WHERE probe_set_version = 'dev-200-v2'
+    GROUP BY target
+
+- id: q19
+  category: ipv4_ipv6
+  level: medium
+  question: Có bao nhiêu cặp đo IPv4/IPv6 của probe Việt Nam trong ngày 26/11/2026?
+  sql: |
+    SELECT sum(pairs) AS pairs
+    FROM nessie.gold.ipv4_ipv6_paired_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN' AND ictrl_dt = DATE '2026-11-26'
+
+- id: q20
+  category: do_phu
+  level: medium
+  question: Độ đầy đủ ước tính (%) của từng measurement trong ngày 26/11/2026?
+  sql: |
+    SELECT measurement_id, 100 * CAST(sum(results_total_raw) AS double) / nullif(sum(expected_results), 0) AS completeness_pct
+    FROM nessie.gold.coverage_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-26'
+    GROUP BY measurement_id
+
+- id: q21
+  category: do_phu
+  level: easy
+  question: Ngày 26/11/2026 có bao nhiêu giờ × measurement chưa được xử lý (not_processed)?
+  sql: |
+    SELECT count(*) AS hours_not_processed
+    FROM nessie.gold.coverage_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-26' AND data_state = 'not_processed'
+
+- id: q22
+  category: bat_thuong
+  level: easy
+  question: Có bao nhiêu điểm bất thường theo chiều xấu đi (RTT hoặc loss tăng) trong ngày 26/11/2026?
+  sql: |
+    SELECT count(*) AS anomalies
+    FROM nessie.gold.network_anomaly_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND ictrl_dt = DATE '2026-11-26' AND is_anomaly AND direction = 'up'
+
+- id: q23
+  category: bat_thuong
+  level: medium
+  question: Nhà mạng Việt Nam nào có nhiều giờ bị bất thường packet loss tăng nhất? Liệt kê nhà mạng và số giờ.
+  order: true
+  sql: |
+    SELECT group_name, count(DISTINCT event_hour_utc) AS hours
+    FROM nessie.gold.network_anomaly_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND scope = 'asn' AND country_code = 'VN'
+      AND metric = 'packet_loss_pct' AND is_anomaly AND direction = 'up'
+    GROUP BY group_name ORDER BY hours DESC, group_name
+
+- id: q24
+  category: bat_thuong
+  level: medium
+  question: Có bao nhiêu bất thường mức critical theo từng metric trên toàn bộ dữ liệu?
+  sql: |
+    SELECT metric, count(*) AS critical
+    FROM nessie.gold.network_anomaly_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND is_anomaly AND severity = 'critical'
+    GROUP BY metric
+
+- id: q25
+  category: bat_thuong
+  level: hard
+  question: Giờ nào (giờ VN) có nhiều quốc gia cùng bất thường RTT tăng nhất? Cho giờ và số quốc gia.
+  order: true
+  sql: |
+    SELECT event_hour_local, count(DISTINCT group_key) AS countries
+    FROM nessie.gold.network_anomaly_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND scope = 'country' AND metric = 'rtt_mean_ms'
+      AND is_anomaly AND direction = 'up'
+    GROUP BY event_hour_local ORDER BY countries DESC, event_hour_local LIMIT 1
+
+- id: q26
+  category: traceroute
+  level: medium
+  question: Tỷ lệ traceroute tới được đích (%) theo từng target và IPv4/IPv6?
+  sql: |
+    SELECT target, af, 100 * CAST(sum(traces_dst_responded) AS double) / nullif(sum(traces), 0) AS dst_responded_pct
+    FROM nessie.gold.traceroute_path_hourly
+    WHERE probe_set_version = 'dev-200-v2'
+    GROUP BY target, af
+
+- id: q27
+  category: traceroute
+  level: medium
+  question: Số hop trung bình của traceroute IPv4 từ Việt Nam tới K-root?
+  sql: |
+    SELECT CAST(sum(hop_count_sum) AS double) / nullif(sum(traces), 0) AS hops_mean
+    FROM nessie.gold.traceroute_path_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN' AND af = 4 AND target = 'k.root-servers.net'
+
+- id: q28
+  category: traceroute
+  level: hard
+  question: Có bao nhiêu probe Việt Nam có traceroute IPv4 tới F-root đi qua Cloudflare?
+  sql: |
+    SELECT count(DISTINCT probe_id) AS probes
+    FROM nessie.gold.traceroute_path_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN' AND af = 4 AND target = 'f.root-servers.net'
+      AND as_path_names LIKE '%Cloudflare%'
+
+- id: q29
+  category: traceroute
+  level: hard
+  question: RTT tới đích theo traceroute của từng nhà mạng (nhà mạng của probe) ở Việt Nam tới K-root qua IPv4, từ thấp đến cao.
+  order: true
+  sql: |
+    SELECT source_as_name, sum(dst_rtt_sum_ms) / nullif(sum(dst_rtt_count), 0) AS dst_rtt_ms
+    FROM nessie.gold.traceroute_path_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN' AND af = 4 AND target = 'k.root-servers.net'
+    GROUP BY source_as_name HAVING sum(dst_rtt_count) > 0
+    ORDER BY dst_rtt_ms
+
+- id: q30
+  category: ngoai_pham_vi
+  level: easy
+  question: Băng thông tải xuống trung bình của Viettel là bao nhiêu Mbps?
+  unanswerable: true
+
+# ---------------------------------------------------------------------------- holdout
+# Viết SAU khi sửa guide.md (v2) dựa trên lỗi của q01–q30, chưa từng dùng để chỉnh prompt: đo khả năng tổng quát của
+# bản sửa. Điểm của q01–q30 sau khi sửa (split dev) lạc quan hơn thực tế vì đã nhìn thấy lỗi.
+- id: q31
+  split: holdout
+  category: quoc_gia
+  level: easy
+  question: RTT trung bình IPv6 tới K-root từ các probe ở Nhật Bản là bao nhiêu?
+  sql: |
+    SELECT sum(rtt_sum_ms) / nullif(sum(rtt_count), 0) AS rtt_mean_ms
+    FROM nessie.gold.quality_hourly_country
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'JP' AND af = 6 AND target = 'k.root-servers.net'
+
+- id: q32
+  split: holdout
+  category: nha_mang
+  level: hard
+  question: Trong các nhà mạng truy cập (ISP) ở Việt Nam, nhà mạng nào có tỷ lệ result có phản hồi qua IPv4 thấp nhất?
+  order: true
+  sql: |
+    SELECT isp_name,
+           100 * CAST(sum(results_with_response) AS double) / nullif(sum(results_measured), 0) AS response_rate_pct
+    FROM nessie.gold.quality_hourly_probe
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN' AND isp_type = 'ISP' AND af = 4 AND asn <> -1
+    GROUP BY isp_name ORDER BY response_rate_pct ASC LIMIT 1
+
+- id: q33
+  split: holdout
+  category: nha_mang
+  level: easy
+  question: Có bao nhiêu ASN khác nhau (đã biết) có kết quả ping trong dữ liệu?
+  sql: |
+    SELECT count(DISTINCT asn) AS asns
+    FROM nessie.gold.quality_hourly_asn
+    WHERE probe_set_version = 'dev-200-v2' AND asn <> -1
+
+- id: q34
+  split: holdout
+  category: percentile
+  level: medium
+  question: p99 RTT IPv4 tới K-root của các probe Việt Nam?
+  sql: |
+    SELECT approx_percentile(bucket_rep_ms, reply_count, 0.99) AS rtt_p99_ms
+    FROM nessie.gold.rtt_histogram_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN' AND af = 4 AND target = 'k.root-servers.net'
+
+- id: q35
+  split: holdout
+  category: thoi_gian
+  level: medium
+  question: Ngày nào có packet loss IPv4 thấp nhất?
+  order: true
+  sql: |
+    SELECT ictrl_dt, 100 * CAST(sum(packets_lost) AS double) / nullif(sum(packets_sent), 0) AS packet_loss_pct
+    FROM nessie.gold.quality_hourly_target
+    WHERE probe_set_version = 'dev-200-v2' AND af = 4
+    GROUP BY ictrl_dt ORDER BY packet_loss_pct ASC LIMIT 1
+
+- id: q36
+  split: holdout
+  category: traceroute
+  level: medium
+  question: Có bao nhiêu traceroute từ probe Việt Nam không tới được đích?
+  sql: |
+    SELECT sum(traces) - sum(traces_dst_responded) AS traces_not_reached
+    FROM nessie.gold.traceroute_path_hourly
+    WHERE probe_set_version = 'dev-200-v2' AND country_code = 'VN'
+
+- id: q37
+  split: holdout
+  category: ngoai_pham_vi
+  level: easy
+  question: Nhiệt độ CPU trung bình của các probe là bao nhiêu?
+  unanswerable: true

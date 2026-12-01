@@ -4,6 +4,7 @@
 |---|---|---|
 | Trino | `trino` (core) | Engine biến đổi (dbt, catalog `lakehouse` + `staging`) và truy vấn (catalog `nessie` chỉ đọc) |
 | Superset | `superset-db`, `superset-init`, `superset` | Dashboard "Global Network Quality" |
+| Text-to-SQL | `text2sql` (profile `text2sql`) | Hỏi đáp bằng ngôn ngữ tự nhiên trên Gold (Gemini), kèm bộ đánh giá: `text2sql/README.md` |
 
 ## File
 

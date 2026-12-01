@@ -8,5 +8,7 @@
 **/.dlt/state
 **/.dlt/data
 docs
+!docs/sql-examples.md
+serving/text2sql/eval/results
 **/dbt/target
 **/dbt/logs
