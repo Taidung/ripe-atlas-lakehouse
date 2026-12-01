@@ -14,13 +14,6 @@ from zoneinfo import ZoneInfo
 # ---------------------------------------------------------------------------- hằng số
 REPORT_TZ = "Asia/Ho_Chi_Minh"  # múi giờ báo cáo: ictrl_dt, giờ địa phương trên dashboard
 REPORT_ZONE = ZoneInfo(REPORT_TZ)
-# measurement_id -> (address family, target). Cùng giá trị với ingestion/settings.py và macro measurements() của dbt.
-MEASUREMENTS = {
-    1001: (4, "k.root-servers.net"),
-    1004: (4, "f.root-servers.net"),
-    2001: (6, "k.root-servers.net"),
-    2004: (6, "f.root-servers.net"),
-}
 
 STAGING_ROOT = "s3://staging/ripe_atlas"
 APP_DIR = Path(os.environ.get("APP_DIR", Path(__file__).resolve().parents[2]))

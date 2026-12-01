@@ -23,15 +23,11 @@ from datetime import date
 from lakehouse.common import SQL_DIR, add_day_args, iso_z, log_event, new_run_id, selected_days, sql_str, utc_now, validate_day_args
 from lakehouse.dbt_runner import dbt
 from lakehouse.dq import CRITICAL, DqRecorder, failed_names, from_dbt, has_critical_failure, has_warning, make_check
-from lakehouse.publication import PartitionStatus, push_partition_days, set_partition_status
+from lakehouse.publication import PartitionStatus, measurement_counts, push_partition_days, set_partition_status
 from lakehouse.trino_db import Trino, work_schema
 
 FACT = "nessie.silver.fact_ping_result"
 REPLY = "nessie.silver.fact_ping_reply"
-
-
-def _counts(db: Trino, table: str, day: date) -> dict[int, int]:
-    return {r[0]: r[1] for r in db.query(f"SELECT measurement_id, count(*) FROM {table} WHERE ictrl_dt = {sql_str(day)} GROUP BY 1")}
 
 
 # ---------------------------------------------------------------------------- 1. dimensions
@@ -69,7 +65,7 @@ def build_day(db: Trino, ws: str, day: date, run_id: str, dq: DqRecorder) -> str
     checks = from_dbt(run.tests())
     reply_checks = [c for c in checks if c["model"] == "fact_ping_reply_candidate"]
     fact_checks = [c for c in checks if c not in reply_checks]  # gồm cả test đối soát nhiều bảng
-    fact_counts = _counts(db, f"{ws}.fact_ping_result_candidate", day)
+    fact_counts = measurement_counts(db, f"{ws}.fact_ping_result_candidate", day)
     scope, now = f"ictrl_dt={day}", utc_now()
 
     if has_critical_failure(checks):
@@ -92,7 +88,7 @@ def build_day(db: Trino, ws: str, day: date, run_id: str, dq: DqRecorder) -> str
     if not publish.success:
         raise RuntimeError(f"{day}: dbt lỗi khi ghi fact: {[n.name for n in publish.errors()]}")
     fact_snapshot, reply_snapshot = db.latest_snapshot("silver.fact_ping_result"), db.latest_snapshot("silver.fact_ping_reply")
-    written = _counts(db, "silver.fact_ping_result", day)
+    written = measurement_counts(db, "silver.fact_ping_result", day)
     post_write = make_check(
         "post_write:row_count_matches", CRITICAL, written == fact_counts, observed={"written": written, "expected": fact_counts}
     )
@@ -100,7 +96,7 @@ def build_day(db: Trino, ws: str, day: date, run_id: str, dq: DqRecorder) -> str
     dq.write("silver", REPLY, scope, reply_checks, reply_snapshot)
 
     # Công bố. Nếu kiểm tra sau ghi sai, bản vừa ghi KHÔNG được công bố: Gold vẫn đọc snapshot công bố trước đó.
-    reply_counts = _counts(db, f"{ws}.fact_ping_reply_candidate", day)
+    reply_counts = measurement_counts(db, f"{ws}.fact_ping_reply_candidate", day)
     if not post_write["success"]:
         status, reason = "blocked", f"post-write count mismatch at snapshot {fact_snapshot}; not published"
         fact_snapshot = reply_snapshot = None

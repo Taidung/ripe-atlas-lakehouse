@@ -21,8 +21,8 @@ from datetime import date
 from lakehouse.common import SQL_DIR, add_day_args, iso_z, log_event, new_run_id, selected_days, sql_str, utc_now, validate_day_args
 from lakehouse.dbt_runner import dbt
 from lakehouse.dq import CRITICAL, DqRecorder, failed_names, from_dbt, has_critical_failure, has_warning
-from lakehouse.gold import ensure_probe_set_seed
-from lakehouse.publication import PartitionStatus, push_partition_days, set_partition_status
+from lakehouse.publication import PartitionStatus, measurement_counts, push_partition_days, set_partition_status
+from lakehouse.seeds import ensure_probe_set_seed
 from lakehouse.trino_db import Trino, work_schema
 
 BRONZE = "bronze.traceroute_result_raw"
@@ -31,10 +31,6 @@ TABLES = {  # bảng công bố -> bảng nháp trong schema tạm
     "gold.traceroute_path_hourly": "traceroute_path_hourly_candidate",
     "gold.traceroute_as_link_hourly": "traceroute_as_link_hourly_candidate",
 }
-
-
-def _counts(db: Trino, table: str, day: date) -> dict[int, int]:
-    return dict(db.query(f"SELECT measurement_id, count(*) FROM {table} WHERE ictrl_dt = {sql_str(day)} GROUP BY 1"))
 
 
 def build_dims(variables: dict) -> None:
@@ -71,7 +67,7 @@ def build_day(db: Trino, ws: str, day: date, run_id: str, dq: DqRecorder) -> str
     publish = dbt("run", "tag:traceroute_publish", variables)
     if not publish.success:
         raise RuntimeError(f"{day}: dbt lỗi khi ghi traceroute: {[n.name for n in publish.errors()]}")
-    counts = {t: _counts(db, f"{ws}.{c}", day) for t, c in TABLES.items()}
+    counts = {t: measurement_counts(db, f"{ws}.{c}", day) for t, c in TABLES.items()}
     snapshots = {t: db.latest_snapshot(t) for t in TABLES}
     dq.write("traceroute", "nessie.silver.fact_traceroute_hop", scope, checks, snapshots["silver.fact_traceroute_hop"])
     status = "published_with_warnings" if has_warning(checks) else "published"

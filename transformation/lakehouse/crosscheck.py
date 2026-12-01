@@ -73,7 +73,7 @@ def stage_name(args) -> None:
 
 
 def run(args, m) -> int:
-    from lakehouse.gold import ensure_probe_set_seed
+    from lakehouse.seeds import ensure_probe_set_seed
 
     db = Trino.connect()
     ensure_probe_set_seed(db)

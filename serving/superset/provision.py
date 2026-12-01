@@ -240,8 +240,9 @@ def axis(col: str, grain: str | None = "PT1H") -> dict:
 
 
 def query_context(ds_id: int, form: dict, columns: list, metrics: list, orderby=None, row_limit=1000, filters=None) -> dict:
+    """filters: [(cột, toán tử, giá trị)], cùng dạng với adhoc()."""
     q = {
-        "filters": filters or [],
+        "filters": [{"col": c, "op": o, "val": v} for c, o, v in (filters or [])],
         "extras": {"having": "", "where": "", **({"time_grain_sqla": form["time_grain_sqla"]} if form.get("time_grain_sqla") else {})},
         "applied_time_extras": {},
         "columns": columns,
@@ -301,7 +302,7 @@ def charts(ds: dict) -> list[dict]:
                 name,
                 ds_id,
                 form,
-                query_context(ds_id, form, [], [metric], filters=[{"col": f[0], "op": f[1], "val": f[2]} for f in (filters or [])]),
+                query_context(ds_id, form, [], [metric], filters=filters),
                 desc,
             )
         )
@@ -351,7 +352,7 @@ def charts(ds: dict) -> list[dict]:
                     metrics,
                     orderby=[[order, False]],
                     row_limit=limit,
-                    filters=[{"col": f[0], "op": f[1], "val": f[2]} for f in (filters or [])],
+                    filters=filters,
                 ),
                 desc,
             )
@@ -382,7 +383,7 @@ def charts(ds: dict) -> list[dict]:
                     [],
                     orderby=[[order, False]],
                     row_limit=limit,
-                    filters=[{"col": f[0], "op": f[1], "val": f[2]} for f in (filters or [])],
+                    filters=filters,
                 ),
                 desc,
             )
@@ -621,7 +622,7 @@ def charts(ds: dict) -> list[dict]:
                 [axis("isp_name", None), "isp_type"],
                 ["rtt_mean_ms"],
                 row_limit=100,
-                filters=[{"col": f[0], "op": f[1], "val": f[2]} for f in vn],
+                filters=vn,
             ),
             "RTT theo packet tới K-root/F-root từ probe đặt tại VN; màu theo loại mạng. Xem số probe ở bảng bên cạnh.",
         )
@@ -647,7 +648,7 @@ def charts(ds: dict) -> list[dict]:
                 ["from_node", "to_node"],
                 ["link_traces"],
                 row_limit=1000,
-                filters=[{"col": f[0], "op": f[1], "val": f[2]} for f in vn],
+                filters=vn,
             ),
             "Mỗi node = '<bước>. <AS>'; độ dày = số traceroute đi qua. Bước 1 là AS của probe. Hop không có ASN "
             "(timeout, IP private, IXP) bị bỏ qua. Lọc target/af để tách K-root, F-root, IPv4, IPv6.",

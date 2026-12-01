@@ -25,7 +25,7 @@ docker compose --profile jobs run --rm transform silver --dates 2026-11-20
 
 | Đường dẫn | Vai trò |
 |---|---|
-| `lakehouse/` | Runner: `bronze.py`, `silver.py`, `gold.py`, `traceroute.py`, `crosscheck.py`, `maintenance.py`; `dbt_runner.py` (gọi dbt), `dq.py` (dbt test → `ops.dq_result`), `publication.py` (`ops.partition_status`), `trino_db.py`, `metrics.py` (Pushgateway), `common.py` |
+| `lakehouse/` | Runner: `bronze.py`, `silver.py`, `gold.py`, `traceroute.py`, `crosscheck.py`, `maintenance.py`; `seeds.py` (nạp seed dbt dùng chung); `dbt_runner.py` (gọi dbt), `dq.py` (dbt test → `ops.dq_result`), `publication.py` (`ops.partition_status`), `trino_db.py`, `metrics.py` (Pushgateway), `common.py` |
 | `sql/ops.sql` | DDL bảng runner ghi: bảng ngoài `staging.*`, mẫu `work.bronze_pending_object`, `bronze.ingest_manifest`, `ops.*` |
 | `dbt/models/bronze` | Bảng kiểm tra tạm (`bronze_checked_*`, schema tạm) + bảng Bronze + quarantine |
 | `dbt/models/silver` | `*_candidate` (nháp) + bảng công bố (`dim_*`, `fact_ping_result`, `fact_ping_reply`) |

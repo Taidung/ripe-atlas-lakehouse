@@ -91,6 +91,11 @@ def published_snapshot(db: Trino, table: str, day: date) -> int | None:
     return next(iter(snapshots), None)
 
 
+def measurement_counts(db: Trino, table: str, day: date) -> dict[int, int]:
+    """measurement_id -> số dòng của `table` trong ngày `day` (ictrl_dt)."""
+    return dict(db.query(f"SELECT measurement_id, count(*) FROM {table} WHERE ictrl_dt = {sql_str(day)} GROUP BY 1"))
+
+
 def push_partition_days(m, layer: str, results: dict[str, str], statuses: tuple[str, ...]) -> None:
     """Metric: số ngày theo trạng thái công bố của lần chạy (results: ngày -> trạng thái)."""
     for status in statuses:
