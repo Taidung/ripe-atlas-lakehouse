@@ -52,7 +52,10 @@ def window_bounds(context: dict[str, Any]) -> tuple[str, str]:
     khoảng vì cùng context."""
     # Airflow 3: lần chạy thủ công có thể không có data_interval_end -> dùng run_after.
     anchor = context.get("data_interval_end") or context["dag_run"].run_after
-    start, end = hourly_range(anchor, context.get("prev_data_interval_end_success"), overlap_hours())
+    # Airflow 3 truyền giá trị này dưới dạng lazy_object_proxy.Proxy: khi chưa có lần chạy thành công (DB mới), proxy
+    # bọc None nhưng `proxy is not None` vẫn True. `or None` đưa proxy rỗng về None thật (datetime luôn truthy).
+    prev_success = context.get("prev_data_interval_end_success") or None
+    start, end = hourly_range(anchor, prev_success, overlap_hours())
     return start.strftime("%Y-%m-%dT%H:%M:%SZ"), end.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 

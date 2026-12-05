@@ -18,6 +18,8 @@ dev = [
     # test bộ kiểm tra SQL và bộ chấm của text-to-SQL (tests/text2sql), không cần Gemini/Trino
     "sqlglot==30.32.0",
     "pyyaml==6.0.3",
+    # test window_bounds với đúng kiểu proxy Airflow 3.4 truyền vào context (bản trong image apache/airflow:3.4.0)
+    "lazy-object-proxy==1.13.0",
 ]
 # Image ripe-atlas-text2sql (serving/text2sql/Dockerfile): hỏi đáp bằng ngôn ngữ tự nhiên trên Gold. `uv sync --only-group text2sql`.
 text2sql = [
