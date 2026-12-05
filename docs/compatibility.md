@@ -14,7 +14,7 @@ Quy ước trạng thái:
 | SeaweedFS (`weed server`: master, volume, filer, S3) | 4.53 | `chrislusf/seaweedfs@sha256:ccad23e1…` | Đã kiểm chứng: 4 identity S3 phân quyền, bucket `staging`, `warehouse` |
 | Nessie (version store JDBC2) | 0.108.8 | `ghcr.io/projectnessie/nessie:0.108.8@sha256:aee5e959…` | Đã kiểm chứng: Trino ghi (`lakehouse`) và đọc (`nessie`) cùng snapshot; nhánh `dqtest` |
 | Postgres (Nessie, Superset, Airflow; mỗi service một container) | 16-alpine | `postgres:16-alpine@sha256:aa6cb33c…` | Đang chạy |
-| Trino | 484 | `trinodb/trino:484@sha256:2704eb53…`, `mem_limit` 3 GB, heap 65% | Đã kiểm chứng: Iceberg connector `catalog.type=nessie` (ghi + đọc, `MERGE`, `FOR VERSION AS OF`), Hive connector metastore file đọc `.jsonl.gz` staging, `register_partition`, phân quyền file, `approx_percentile(x, w, p)` |
+| Trino | 484 | `trinodb/trino:484@sha256:2704eb53…`, `mem_limit` 4 GB, heap 65% | Đã kiểm chứng: Iceberg connector `catalog.type=nessie` (ghi + đọc, `MERGE`, `FOR VERSION AS OF`), Hive connector metastore file đọc `.jsonl.gz` staging, `register_partition`, phân quyền file, `approx_percentile(x, w, p)` |
 | Superset | 6.1.0 | `apache/superset:6.1.0@sha256:16b50bbe…` + `psycopg2-binary==2.9.10`, `trino[sqlalchemy]==0.333.0` | Đã kiểm chứng: 31 chart, `verify_filters.py` |
 | Airflow | 3.4.0-python3.11 | `apache/airflow:3.4.0-python3.11@sha256:be92e15d…`, providers docker 4.6.1, standard 1.21.0 | Đã kiểm chứng: DAG hourly, backfill chạy trọn chuỗi với `TransformOperator` |
 | Prometheus / Pushgateway / Grafana / node-exporter | 3.16.0 / 1.11.4 / 13.3.1 / 1.10.2 | tag tương ứng | Đã kiểm chứng: mọi target `up`; 8 rule cảnh báo đã thử |

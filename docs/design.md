@@ -69,7 +69,7 @@ pipeline chạy với **một probe set cố định `dev-200-v2`**: 200 probe, 
 
 | Profile | Service | Ghi chú |
 |---|---|---|
-| core | SeaweedFS, Nessie + Postgres, Trino | Trino giới hạn 3 GB, là service nặng nhất |
+| core | SeaweedFS, Nessie + Postgres, Trino | Trino giới hạn 4 GB, là service nặng nhất |
 | `orchestration` | Airflow + Postgres | 4 tiến trình trong một container |
 | `analytics` | Superset + Postgres | Superset giới hạn 1,5 GB |
 | `text2sql` | Streamlit + Gemini client | Giới hạn 768 MB |

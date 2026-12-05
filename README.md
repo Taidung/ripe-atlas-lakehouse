@@ -78,7 +78,7 @@ python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).dec
 
 | Lệnh | Service | RAM đo được |
 |---|---|---|
-| `docker compose up -d` | core: SeaweedFS, Nessie + Postgres, Trino | ≈ 4,5 GB (Trino ≈ 2,9 GB, giới hạn 3 GB) |
+| `docker compose up -d` | core: SeaweedFS, Nessie + Postgres, Trino | ≈ 4,5–5,5 GB (Trino giới hạn 4 GB) |
 | `docker compose --profile analytics up -d` | core + Superset | thêm Superset + Postgres của nó |
 | `docker compose --profile text2sql up -d` | core + hỏi đáp text-to-SQL (cần `GEMINI_API_KEY`) | giới hạn 768 MB |
 | `docker compose --profile all up -d` | toàn bộ service đã khai báo | — |
@@ -285,6 +285,7 @@ Airflow chạy image `ripe-atlas-ingestion:0.2` và `ripe-atlas-transform:0.1`; 
 ```bash
 docker compose --profile orchestration up -d
 docker compose exec airflow airflow dags unpause ripe_atlas_hourly      # DAG mặc định bị tạm dừng
+# Tắt máy vẫn không mất dữ liệu: lần hourly đầu tiên sau khi bật lại tự bù khoảng bị lỡ (tối đa 48 giờ)
 docker compose exec airflow airflow dags trigger ripe_atlas_backfill -c '{"start":"2026-11-22T00:00:00Z","end":"2026-11-22T03:00:00Z","probe_set":"dev-200-v2"}'
 ```
 

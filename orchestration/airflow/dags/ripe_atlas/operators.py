@@ -22,6 +22,8 @@ from typing import Any
 from airflow.exceptions import AirflowException, AirflowFailException
 from airflow.sdk import BaseOperator
 
+from ripe_atlas.windows import hourly_range
+
 NETWORK = os.environ.get("LAKEHOUSE_NETWORK", "ripe-atlas-lakehouse_lakehouse")
 INGEST_IMAGE = os.environ.get("INGEST_IMAGE", "ripe-atlas-ingestion:0.2")
 TRANSFORM_IMAGE = os.environ.get("TRANSFORM_IMAGE", "ripe-atlas-transform:0.1")
@@ -45,11 +47,12 @@ def overlap_hours() -> int:
 
 
 def window_bounds(context: dict[str, Any]) -> tuple[str, str]:
-    """[start, end) của lần chạy theo giờ: end = giờ tròn của data_interval_end; start = end - (overlap + 1) giờ."""
+    """[start, end) của lần chạy theo giờ (ripe_atlas.windows.hourly_range): giờ vừa xong + overlap, lùi xa hơn để bù
+    khoảng trống nếu lần chạy thành công trước đó cũ hơn (máy tắt, Airflow dừng). Mọi task của cùng lần chạy nhận cùng
+    khoảng vì cùng context."""
     # Airflow 3: lần chạy thủ công có thể không có data_interval_end -> dùng run_after.
     anchor = context.get("data_interval_end") or context["dag_run"].run_after
-    end = anchor.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    start = end - timedelta(hours=overlap_hours() + 1)
+    start, end = hourly_range(anchor, context.get("prev_data_interval_end_success"), overlap_hours())
     return start.strftime("%Y-%m-%dT%H:%M:%SZ"), end.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -111,11 +114,11 @@ class IngestionOperator(DockerJobOperator):
 
 
 class HourlyIngestionOperator(IngestionOperator):
-    """incremental --now <giờ tròn của data_interval_end>: giờ vừa kết thúc + OVERLAP_HOURS giờ trước đó."""
+    """results --start --end theo window_bounds: giờ vừa kết thúc + OVERLAP_HOURS giờ trước đó, cộng khoảng bị lỡ."""
 
     def resolve_args(self, context) -> list[str]:
-        _, end = window_bounds(context)
-        return ["incremental", "--now", end, "--run-type", "scheduled"]
+        start, end = window_bounds(context)
+        return ["results", "--start", start, "--end", end, "--run-type", "scheduled"]
 
 
 class TransformOperator(DockerJobOperator):

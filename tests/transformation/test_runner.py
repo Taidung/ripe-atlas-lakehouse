@@ -172,3 +172,13 @@ def test_work_schema_drop_failure_does_not_hide_original_error():
     with pytest.raises(ValueError, match="original"), work_schema(db, "gold-x"):
         raise ValueError("original")
     assert db.statements[-1].startswith("DROP SCHEMA IF EXISTS work_gold_x")
+
+
+def test_bronze_processes_one_day_per_batch():
+    """Backfill nhiều ngày không gom một lô (vượt giới hạn bộ nhớ mỗi truy vấn của Trino): mỗi ictrl_dt một lô."""
+    manifests = [
+        {**MANIFEST, "ictrl_dt": d, "manifest_path": f"s3://x/{i}"} for i, d in enumerate(["2026-11-23", "2026-11-22", "2026-11-23"])
+    ]
+    batches = bronze.batches_by_day(manifests)
+    assert [[m["manifest_path"] for m in b] for b in batches] == [["s3://x/1"], ["s3://x/0", "s3://x/2"]]
+    assert bronze.batches_by_day([]) == []

@@ -294,12 +294,24 @@ def run(args, m) -> int:
     fs = staging_fs()
     for entity in METADATA_ENTITIES if args.entity == "metadata" else (args.entity,):
         todo = pending(db, read_manifests(fs, manifest_globs(entity, args.start, args.end, args.lookback_days)), args.reprocess)
-        summary = process(db, entity, todo, args.max_quarantine_ratio) if todo else {}
         if not todo:
             log_event("bronze", "nothing_pending", entity=entity)
+        # Mỗi ngày (ictrl_dt) một lô: bảng kiểm tra tạm sắp xếp toàn bộ dòng của lô (dedup), nên backfill nhiều ngày gom
+        # một lô sẽ vượt giới hạn bộ nhớ mỗi truy vấn của Trino (đo 2026-12-05: 11 ngày ~3 triệu dòng > 1 GB).
+        totals = dict.fromkeys(ROW_KINDS, 0)
+        for batch in batches_by_day(todo):
+            summary = process(db, entity, batch, args.max_quarantine_ratio)
+            for kind in ROW_KINDS:
+                totals[kind] += summary.get(f"rows_{kind}", 0)
         m.set("ripe_bronze_manifests", "Manifest được xử lý, lần chạy gần nhất", len(todo), entity=entity)
         for kind in ("read", "inserted", "already_present", "quarantined"):
-            m.set(
-                "ripe_bronze_rows", "Số dòng Bronze theo loại, lần chạy gần nhất", summary.get(f"rows_{kind}", 0), entity=entity, kind=kind
-            )
+            m.set("ripe_bronze_rows", "Số dòng Bronze theo loại, lần chạy gần nhất", totals[kind], entity=entity, kind=kind)
     return 0
+
+
+def batches_by_day(manifests: list[dict]) -> list[list[dict]]:
+    """Nhóm manifest theo ictrl_dt (giờ VN), theo thứ tự ngày."""
+    days: dict[date, list[dict]] = {}
+    for m in manifests:
+        days.setdefault(_day(m), []).append(m)
+    return [days[d] for d in sorted(days)]

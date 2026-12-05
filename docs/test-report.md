@@ -47,7 +47,7 @@ Mọi số liệu dưới đây là **số đo thật** trên máy phát triển
 | Lệnh `traceroute` 1 ngày (40 nghìn hop) | ~15 giây |
 | Text-to-SQL | 2,5–3,8 giây mỗi câu, ~6.000 token |
 | Image | `ripe-atlas-transform` 762 MB, `ripe-atlas-ingestion` 448 MB, `ripe-atlas-text2sql` 916 MB |
-| RAM | Trino giới hạn 3 GB (heap 65%); Superset 1,5 GB; text2sql 768 MB. Nút thắt là RAM của Windows: không bật đồng thời mọi profile |
+| RAM | Trino giới hạn 4 GB (heap 65%; với 3 GB heap đầy khi backfill Silver 11 ngày); Superset 1,5 GB; text2sql 768 MB. Nút thắt là RAM của Windows: không bật đồng thời mọi profile |
 
 ## 4. Cảnh báo (Grafana 13.3.1)
 

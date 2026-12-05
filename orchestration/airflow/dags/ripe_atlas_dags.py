@@ -1,6 +1,7 @@
 """DAG của pipeline RIPE Atlas Lakehouse.
 
-ripe_atlas_hourly        5 phút sau mỗi giờ: ingest ping + traceroute (giờ vừa xong + overlap)
+ripe_atlas_hourly        5 phút sau mỗi giờ: ingest ping + traceroute (giờ vừa xong + overlap; nếu lần thành công trước
+                         đã cũ, như khi máy tắt, thì bù cả khoảng bị lỡ, tối đa 48 giờ)
                          -> nhánh ping: Bronze -> Silver -> Gold; nhánh traceroute: Bronze -> Silver hop + Gold đường đi
 ripe_atlas_daily_metadata 00:20 UTC: snapshot metadata -> Bronze -> Silver (--repair-unknown) -> Gold hôm qua + hôm nay
 ripe_atlas_reconcile     02:30 UTC: tải lại cả ngày hôm qua (dữ liệu trễ > overlap) -> Bronze -> Silver -> Gold
@@ -43,16 +44,17 @@ with DAG(
     max_active_runs=1,
     default_args=DEFAULTS,
     tags=["ripe-atlas", "hourly"],
-    dagrun_timeout=timedelta(minutes=55),
+    # Bình thường ~10 phút; lần chạy bù khoảng trống (tối đa 48 giờ, ripe_atlas/windows.py) lâu hơn nhiều.
+    dagrun_timeout=timedelta(hours=3),
 ) as hourly:
-    ingest = HourlyIngestionOperator(task_id="ingest_results", arguments=[], pool=API, execution_timeout=timedelta(minutes=30))
+    ingest = HourlyIngestionOperator(task_id="ingest_results", arguments=[], pool=API, execution_timeout=timedelta(minutes=90))
     bronze = TransformOperator(
         task_id="bronze_results",
         command="bronze",
         arguments=["--entity", "ping_result_raw"],
         hourly_range=True,
         pool=WRITER,
-        execution_timeout=timedelta(minutes=20),
+        execution_timeout=timedelta(minutes=45),
         run_type="scheduled",
     )
     silver = TransformOperator(
@@ -60,7 +62,7 @@ with DAG(
         command="silver",
         hourly_range=True,
         pool=WRITER,
-        execution_timeout=timedelta(minutes=30),
+        execution_timeout=timedelta(minutes=60),
         retries=1,
         run_type="scheduled",
     )
@@ -69,7 +71,7 @@ with DAG(
         command="gold",
         hourly_range=True,
         pool=WRITER,
-        execution_timeout=timedelta(minutes=30),
+        execution_timeout=timedelta(minutes=60),
         retries=1,
         run_type="scheduled",
     )
@@ -79,7 +81,7 @@ with DAG(
         arguments=["--entity", "traceroute_result_raw"],
         hourly_range=True,
         pool=WRITER,
-        execution_timeout=timedelta(minutes=20),
+        execution_timeout=timedelta(minutes=45),
         run_type="scheduled",
     )
     traceroute = TransformOperator(
@@ -87,7 +89,7 @@ with DAG(
         command="traceroute",
         hourly_range=True,
         pool=WRITER,
-        execution_timeout=timedelta(minutes=30),
+        execution_timeout=timedelta(minutes=60),
         retries=1,
         run_type="scheduled",
     )

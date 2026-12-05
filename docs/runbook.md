@@ -18,7 +18,7 @@ Các lệnh dưới đây chạy từ thư mục gốc repo. Trên Git Bash (Win
 
 | DAG | Lịch (UTC) | Việc |
 |---|---|---|
-| `ripe_atlas_hourly` | `5 * * * *` | Ingest giờ vừa kết thúc + 3 giờ chồng lấn (ping + traceroute) → nhánh ping: Bronze → Silver → Gold (gồm mart bất thường); nhánh traceroute: Bronze → `traceroute` (Silver hop + Gold đường đi AS) |
+| `ripe_atlas_hourly` | `5 * * * *` | Ingest giờ vừa kết thúc + 3 giờ chồng lấn, cộng khoảng bị lỡ nếu lần chạy trước đã cũ (ping + traceroute) → nhánh ping: Bronze → Silver → Gold (gồm mart bất thường); nhánh traceroute: Bronze → `traceroute` (Silver hop + Gold đường đi AS) |
 | `ripe_atlas_daily_metadata` | `20 0 * * *` | Snapshot metadata → Bronze → `silver --repair-unknown` → Gold cho hôm qua và hôm nay (giờ VN) |
 | `ripe_atlas_reconcile` | `30 2 * * *` | Tải lại cả ngày hôm qua (dữ liệu trễ quá 3 giờ) |
 | `ripe_atlas_maintenance` | `30 3 * * *` | Compaction ngày đã đóng; xóa object mồ côi > 48 giờ; xóa log task > 14 ngày |
@@ -26,6 +26,13 @@ Các lệnh dưới đây chạy từ thư mục gốc repo. Trên Git Bash (Win
 
 **Lưu ý khi vận hành DAG:**
 - DAG mới **mặc định bị tạm dừng**. Bật bằng lệnh `docker compose exec airflow airflow dags unpause <dag_id>`.
+- **Máy tắt hoặc Airflow dừng không làm mất dữ liệu:** kết quả đo vẫn nằm trên RIPE Atlas. Lần chạy `ripe_atlas_hourly`
+  đầu tiên sau khi bật lại tự bù từ lần chạy thành công gần nhất (trừ 3 giờ chồng lấn) tới hiện tại, tối đa 48 giờ
+  (`orchestration/airflow/dags/ripe_atlas/windows.py`), nên lượt đó chạy lâu hơn bình thường. Khoảng trống dài hơn
+  48 giờ: trigger `ripe_atlas_backfill` cho phần còn thiếu.
+- **RAM:** `C:\Users\<user>\.wslconfig` giới hạn WSL2 (Docker và Ubuntu dùng chung) ở 8 GB + swap 4 GB và cho WSL trả
+  cache về Windows (`autoMemoryReclaim=dropCache`). Không có giới hạn này, WSL giữ RAM làm cache và Windows phải phình
+  `pagefile.sys` khi chạy cùng lúc nhiều profile. Đổi file thì chạy `wsl --shutdown` rồi mở lại Docker Desktop.
 - Mọi task ghi lakehouse đi qua pool `lakehouse_writer` (1 slot), nên backfill và lịch chạy không ghi đồng thời.
 - Container `airflow` chạy 4 tiến trình (api-server, scheduler, dag-processor, triggerer). Một tiến trình thoát thì
   container thoát theo và Docker dựng lại (`restart: unless-stopped`), log có dòng `airflow: một tiến trình đã thoát`.

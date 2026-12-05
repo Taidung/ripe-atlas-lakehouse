@@ -192,7 +192,8 @@ services:
       - ./serving/trino/jvm.config:/etc/trino/jvm.config:ro
       - ./serving/trino/access-control.properties:/etc/trino/access-control.properties:ro
       - ./serving/trino/rules.json:/etc/trino/rules.json:ro
-    mem_limit: 3g
+    # 4g -> heap ~2,6 GB. Với 3g (heap ~1,95 GB), Silver của backfill 11 ngày làm heap đầy (OutOfMemoryError, 2026-12-05).
+    mem_limit: 4g
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/v1/info"]
       interval: 10s

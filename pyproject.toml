@@ -37,8 +37,8 @@ transform = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/ingestion", "tests/transformation", "tests/text2sql"]
-pythonpath = [".", "transformation", "serving/text2sql"]
+testpaths = ["tests/ingestion", "tests/transformation", "tests/text2sql", "tests/orchestration"]
+pythonpath = [".", "transformation", "serving/text2sql", "orchestration/airflow/dags"]
 markers = [
     "live: gọi RIPE Atlas API thật (chạy riêng, không chạy trong PR checks)",
     "integration: cần stack Docker đang chạy",
