@@ -250,7 +250,7 @@ docker compose --profile jobs run --rm --entrypoint dbt transform parse --projec
 ```
 
 Logic dữ liệu được kiểm chứng trên dữ liệu thật: dbt test chạy cùng mỗi lần build, `crosscheck` so Gold với Silver,
-và `dq_block_on_branch.sh` kiểm tra giao thức công bố. So sánh với bản Spark trước đó: `docs/test-report.md` §6.
+và `dq_block_on_branch.sh` kiểm tra giao thức công bố. Kết quả: `docs/test-report.md`.
 
 > Trên Git Bash (Windows), thêm `MSYS_NO_PATHCONV=1` trước các lệnh `docker compose exec` có đường dẫn `/opt/...`. Nếu không, Git Bash tự đổi đường dẫn thành `C:/Program Files/Git/opt/...`.
 

@@ -146,16 +146,8 @@ flowchart LR
 - Thứ tự commit: (1) bảng dữ liệu → (2) `quarantine` → (3) `ingest_manifest`.
   - Job chết sau (1) thì manifest chưa được đánh dấu, lần sau xử lý lại.
   - MERGE theo khóa bảo đảm không nhân bản. Hệ quả: "exactly-once" ở mức **nội dung trong Bronze**, với điều kiện khóa `record_uid` đúng.
-- **Compaction**: chưa triển khai, cần làm.
-  - Đo ngày 2026-11-19: sau 6 lần nạp theo giờ, mỗi partition ngày có 6–8 file khoảng 200 KB.
-  - Kế hoạch: chạy `CALL nessie.system.rewrite_data_files('bronze.ping_result_raw', where => 'ictrl_dt < current_date')` hằng ngày cho các ngày đã đóng, rồi `expire_snapshots` giữ 7 ngày và `remove_orphan_files` với `older_than` ≥ 3 ngày. Ngưỡng 3 ngày để không xóa file của job đang ghi hoặc của reader đang đọc snapshot cũ.
-- **Staging retention**: đề xuất giữ object và manifest 30 ngày để có thể dựng lại Bronze; object mồ côi (không manifest nào tham chiếu) xóa sau 2 ngày. Chưa triển khai.
-
-## 6. Bảng cũ (legacy)
-
-Các bảng cũ **không bị sửa hay xóa**:
-- `nessie.bronze.measurements`, `nessie.bronze.probes`, `nessie.bronze.ping_results`
-- `nessie.silver.dim_probe`, `nessie.silver.dim_measurement`, `nessie.silver.fact_ping`
-- Staging cũ dưới `ripe_atlas/{measurements,probes,ping_results}/`
-
-Pipeline mới dùng tên bảng mới, nên hai bộ không đè lên nhau. Việc xóa các bảng cũ cần chủ đồ án đồng ý; dự kiến làm sau giai đoạn 3, khi Silver mới đã thay thế.
+- **Compaction:** DAG `ripe_atlas_maintenance` chạy `ALTER TABLE ... EXECUTE optimize` hằng ngày cho các ngày đã đóng
+  (mỗi lần nạp theo giờ sinh vài file nhỏ). `expire_snapshots` / `remove_orphan_files` **không** chạy tự động vì
+  Nessie có thể còn tham chiếu file qua nhánh khác; dọn tay theo `docs/runbook.md`.
+- **Staging:** object mồ côi (không manifest nào tham chiếu) được xoá sau 48 giờ (`ingestion cleanup`). Object có
+  manifest được giữ để có thể dựng lại Bronze.

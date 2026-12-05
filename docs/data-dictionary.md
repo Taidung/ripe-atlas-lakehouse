@@ -512,7 +512,7 @@ Mọi kết quả kiểm tra chất lượng, cả đạt lẫn không đạt.
 | `layer`, `table_name` | varchar | không | Bảng được kiểm tra |
 | `partition_scope` | varchar | không | Phạm vi, ví dụ `ictrl_dt=2026-11-19` |
 | `check_name` | varchar | không | Tên dbt test, vd `not_null_fact_ping_result_candidate_result_id`, `reconcile_bronze_keys_eq_fact_rows`; hoặc kiểm tra của runner như `post_write:row_count_matches` |
-| `engine` | varchar | không | `dbt-<phiên bản>` hoặc `runner` (dữ liệu trước 2026-11-21: `gx-<phiên bản>`, `spark`) |
+| `engine` | varchar | không | `dbt-<phiên bản>` hoặc `runner` |
 | `severity` | varchar | không | `critical` (lỗi thì chặn công bố) hoặc `warn` (vẫn công bố, kèm cảnh báo) |
 | `success` | boolean | không | Đạt hay không |
 | `observed_value` | varchar | có | Giá trị quan sát |

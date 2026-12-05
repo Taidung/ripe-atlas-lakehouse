@@ -1,7 +1,6 @@
 # Governance: Nessie, dbt docs và phân quyền Trino
 
-Bản trước dùng OpenMetadata 2.0.8 (cần khoảng 2,1 GB RAM cùng OpenSearch và Postgres riêng). Khi chuyển tầng biến đổi
-sang dbt (ADR-0003), catalog nghiệp vụ và lineage được sinh thẳng từ dự án dbt, nên OpenMetadata được bỏ.
+Catalog nghiệp vụ và lineage được sinh thẳng từ dự án dbt, không cần service catalog riêng (ADR-0003).
 
 ## Phân vai
 

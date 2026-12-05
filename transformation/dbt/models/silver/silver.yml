@@ -1,6 +1,6 @@
 version: 2
 
-# Kiểm tra chất lượng Silver (thay bộ expectation GX của bản Spark). severity error = critical: chặn công bố;
+# Kiểm tra chất lượng Silver. severity error = critical: chặn công bố;
 # severity warn = cảnh báo: vẫn công bố, partition ghi published_with_warnings.
 # Ngưỡng tỷ lệ của các kiểm tra warn là cấu hình đề xuất, chưa hiệu chỉnh trên lịch sử dài.
 

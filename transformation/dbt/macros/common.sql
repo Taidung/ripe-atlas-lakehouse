@@ -14,7 +14,7 @@
 {%- endmacro %}
 
 {% macro uid(cols) -%}
-    {#- sha256(c1|c2|...), NULL -> '' : giống _uid() của bản Spark nên record_uid của dữ liệu cũ vẫn khớp. -#}
+    {#- sha256(c1|c2|...), NULL -> '' : khóa nội dung ổn định, không phụ thuộc engine. -#}
     {%- set parts = [] -%}
     {%- for c in cols -%}{%- do parts.append("coalesce(CAST(" ~ c ~ " AS varchar), '')") -%}{%- endfor -%}
     {{ sha256_hex("concat_ws('|', " ~ parts | join(', ') ~ ")") }}

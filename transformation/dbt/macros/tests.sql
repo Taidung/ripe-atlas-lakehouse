@@ -27,7 +27,7 @@ FROM (SELECT count_if(reason IS NOT NULL) AS quarantined, count(*) AS total FROM
 WHERE total > 0 AND CAST(quarantined AS double) / total > {{ max_ratio }}
 {% endtest %}
 
-{# ---------------------------------------------------------------- tỷ lệ (thay `mostly` của GX) #}
+{# ---------------------------------------------------------------- tỷ lệ (cho phép một phần nhỏ vi phạm) #}
 {% test ratio_at_least(model, condition, min_ratio, where_clause='1 = 1') %}
 {#- Tỷ lệ dòng thỏa `condition` (trong các dòng thỏa where_clause) phải >= min_ratio. -#}
 SELECT ok, total, CAST(ok AS double) / total AS ratio

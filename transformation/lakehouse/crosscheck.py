@@ -35,7 +35,7 @@ def same(a, b) -> bool:
 
 
 def weighted_percentiles(source_sql: str) -> str:
-    """Percentile nội suy tuyến tính (như numpy/Spark `percentile`) trên (cohort, measurement_id, v, w):
+    """Percentile nội suy tuyến tính (như `numpy.percentile`) trên (cohort, measurement_id, v, w):
     w là số lần lặp của giá trị v. Phần tử thứ i (0-based) = v nhỏ nhất có tổng tích lũy > i."""
     ps = ", ".join(str(p) for p in PERCENTILES)
     return f"""

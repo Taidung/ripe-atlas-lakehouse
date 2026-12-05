@@ -1,7 +1,7 @@
 [project]
 name = "ripe-atlas-lakehouse"
 version = "0.1.0"
-description = "Batch lakehouse pipeline for RIPE Atlas built-in ping measurements to K-root and F-root"
+description = "Batch lakehouse pipeline for RIPE Atlas built-in ping and traceroute measurements to K-root and F-root"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

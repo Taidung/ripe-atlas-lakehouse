@@ -1,6 +1,6 @@
 # ADR-0003: Tầng biến đổi bằng dbt trên Trino; bỏ Spark, Great Expectations, OpenMetadata
 
-- Trạng thái: **Đã chấp nhận (2026-11-21)**, trên nhánh `feat/dbt-trino`. Chủ đồ án chọn: bỏ OpenMetadata (dùng dbt docs),
+- Trạng thái: **Đã chấp nhận (2026-11-21)**; gộp vào `main` ngày 2026-12-05. Chủ đồ án chọn: bỏ OpenMetadata (dùng dbt docs),
   Bronze = runner Python chọn manifest + dbt trên Trino, làm trên nhánh mới để `main` (bản Spark) vẫn demo được.
 
 ## Bối cảnh
@@ -9,7 +9,7 @@
   chạy để phục vụ truy vấn: hai engine cho một lượng dữ liệu nhỏ (dev: vài trăm nghìn result/ngày).
 - Logic biến đổi và kiểm tra chất lượng nằm rải trong PySpark + GX + kiểm tra Spark tự viết; lineage OpenMetadata phải
   khai báo tay vì chưa kiểm chứng được OpenLineage với Nessie.
-- Đo trước đó (`docs/test-report.md` §3.1): nút thắt RAM là Windows; bỏ Spark không đủ để bật full stack, nên lý do chính
+- Đo trước đó (bản Spark; số liệu trong lịch sử git của `docs/test-report.md`): nút thắt RAM là Windows; bỏ Spark không đủ để bật full stack, nên lý do chính
   **không** phải tiết kiệm RAM mà là bớt một engine và gom logic về SQL có test, có lineage.
 
 ## Quyết định
@@ -31,7 +31,7 @@
 
 ## Hệ quả
 
-- Kiểm chứng trên dữ liệu thật (`docs/test-report.md` §6): Bronze/Silver giống hệt bản Spark; Gold khớp tới sai số cộng
+- Kiểm chứng trên dữ liệu thật lúc chuyển đổi (2026-11-21, lịch sử git của `docs/test-report.md`): Bronze/Silver giống hệt bản Spark; Gold khớp tới sai số cộng
   số thực; crosscheck PASS; test chặn công bố trên nhánh Nessie PASS.
 - Trino thành service core, phải chạy khi pipeline chạy; heap chạm giới hạn 3 GiB khi tính ngày lớn (không lỗi). Ngày ở
   chế độ analysis (strat, ≈ 1 GB/ngày) **chưa đo**.

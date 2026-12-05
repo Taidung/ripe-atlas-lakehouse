@@ -63,11 +63,11 @@ Mọi chart đều nhận filter cohort.
 | Target, Address family, Measurement | Chọn nhiều | | Vì measurement xác định (target, af), lọc measurement và target/af mâu thuẫn nhau sẽ cho kết quả rỗng, không cho số sai |
 | Quốc gia, Nhà mạng, ASN, Probe | Chọn nhiều | | Nhà mạng = `isp_name` (tên theo ASN, seed `asn_info`) |
 
-## Kiểm thử đã chạy (2026-11-19, dữ liệu 260.442 result ngày 19/11 giờ VN)
+## Kiểm thử đã chạy
 
-- `provision.py`: 22/22 chart dùng API mới chạy truy vấn thành công trên Trino. Bản đồ (plugin legacy) được kiểm tra bằng trình duyệt.
-- Trình duyệt: dashboard render đủ 23 chart và 1 markdown, không chart nào lỗi. Console chỉ có lỗi đăng ký service worker của Superset (không ảnh hưởng chart).
-- `verify_filters.py`: 10/10 kiểm tra.
+- `provision.py` (2026-12-01): 30/30 chart dùng API mới chạy truy vấn thành công trên Trino. Bản đồ dùng plugin cũ (`world_map`) nên kiểm tra bằng trình duyệt.
+- Trình duyệt: dashboard render đủ chart và markdown, không chart nào lỗi. Console chỉ có lỗi đăng ký service worker của Superset (không ảnh hưởng chart).
+- `verify_filters.py` (dữ liệu ngày 19/11 giờ VN): 10/10 kiểm tra.
   - Lọc measurement / af / target+af: mart probe = mart target.
   - Lọc quốc gia VN / US / ZZ: mart probe = mart country.
   - Grain ngày = tổng toàn phạm vi. Trung bình tỷ lệ theo giờ (cách sai) lệch: IPv6 5,61% so với 8,82% đúng.
