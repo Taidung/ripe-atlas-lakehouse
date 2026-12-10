@@ -303,7 +303,7 @@ docker compose --profile monitoring up -d
 
 | Thành phần | Địa chỉ |
 |---|---|
-| Grafana | http://localhost:3000 (`admin` / `GRAFANA_ADMIN_PASSWORD`), folder "RIPE Atlas Lakehouse": dashboard 18 panel và 8 cảnh báo |
+| Grafana | http://localhost:3000 (`admin` / `GRAFANA_ADMIN_PASSWORD`), folder "RIPE Atlas Lakehouse": dashboard 20 panel và 9 cảnh báo |
 | Prometheus | http://localhost:9090 |
 | Pushgateway | http://localhost:9091 |
 

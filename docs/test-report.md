@@ -15,7 +15,7 @@ Mọi số liệu dưới đây là **số đo thật** trên máy phát triển
 | dbt test | Bronze: số dòng/`load_id` khớp manifest, tỷ lệ quarantine. Silver: khóa, miền giá trị, SCD2, đối soát với Bronze. Gold: nhất quán giữa các mart. Traceroute: khóa hop, miền giá trị | chạy trong mỗi lệnh `python -m lakehouse` | đạt trên mọi ngày đã dựng |
 | Đối chiếu Gold/Silver | Tính lại KPI độc lập từ Silver đã công bố, sai số percentile từ histogram | `python -m lakehouse crosscheck --date …` | PASS; sai số percentile lớn nhất 0,71% (ngưỡng 2%), ngày 26/11 |
 | Chặn công bố | Lỗi critical cố ý trên nhánh Nessie `dqtest` | `tests/integration/dq_block_on_branch.sh` | PASS: Silver exit 2 + `blocked`, snapshot công bố giữ nguyên, Gold dựng từ bản cũ, `main` không đổi |
-| Superset | Truy vấn của mọi chart qua API; tổ hợp filter, rollup giờ → ngày, timezone | `provision.py`, `verify_filters.py` | 30/30 chart chạy truy vấn (bản đồ dùng plugin cũ, kiểm bằng trình duyệt); 10/10 kiểm tra filter |
+| Superset | Truy vấn của mọi chart qua API; tổ hợp filter, rollup giờ → ngày, timezone | `provision.py`, `verify_filters.py` | 39/39 chart chạy truy vấn (dashboard 7 tab, 40 chart; bản đồ dùng plugin cũ, kiểm bằng trình duyệt); 10/10 kiểm tra filter |
 | Text-to-SQL | 37 câu có SQL đáp án, chấm theo kết quả chạy | `python -m t2s.evaluate` | Mục 6 |
 | Lint | ruff check + format | `ruff check .`, `ruff format --check .` | Sạch |
 

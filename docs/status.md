@@ -12,18 +12,18 @@ Cập nhật 2026-12-05. Lịch sử từng phiên làm việc nằm trong git l
 | Chất lượng dữ liệu | dbt test critical chặn công bố (`ops.partition_status`); Gold đọc đúng snapshot Silver đã công bố; `crosscheck` đối chiếu độc lập | `docs/data-contracts.md`, `docs/governance.md` |
 | Điều phối | Airflow 3.4: hourly (2 nhánh ping và traceroute), daily metadata, reconcile, backfill, maintenance | `orchestration/README.md`, ADR-0002 |
 | Giám sát | Prometheus + Pushgateway + Grafana: 20 panel, 9 rule cảnh báo (gồm bất thường chất lượng mạng) | `observability/README.md`, `docs/runbook.md` |
-| Phục vụ | Superset 31 chart (Sankey đường đi AS từ Việt Nam, bất thường, nhà mạng VN); text-to-SQL tiếng Việt bằng Gemini kèm bộ đánh giá 37 câu | `docs/dashboard-spec.md`, `serving/text2sql/README.md` |
-| Kiểm thử | 94 unit test, dbt test, crosscheck, test chặn công bố trên nhánh Nessie tạm, CI `ci.yml` | `docs/test-report.md` |
+| Phục vụ | Superset 40 chart trong 7 tab (Tổng quan, Việt Nam, Bất thường, Đường đi mạng, IPv4 và IPv6, Chất lượng dữ liệu, Hướng dẫn đọc); text-to-SQL tiếng Việt bằng Gemini kèm bộ đánh giá 37 câu | `docs/dashboard-spec.md`, `serving/text2sql/README.md` |
+| Kiểm thử | 101 unit test, dbt test, crosscheck, test chặn công bố trên nhánh Nessie tạm, CI `ci.yml` | `docs/test-report.md` |
 
 ## Đối chiếu tiêu chí nghiệm thu
 
 | Tiêu chí | Trạng thái |
 |---|---|
-| Chạy được từ checkout sạch theo README | Mọi lệnh trong README đã chạy trên máy phát triển. **Chưa chạy `integration.yml`** (dựng từ checkout sạch trên runner GitHub) |
+| Chạy được từ checkout sạch theo README | Mọi lệnh trong README đã chạy trên máy phát triển. `integration.yml` dựng từ checkout sạch trên runner GitHub: thu nhận, Bronze/Silver/Gold, chạy lại và chặn công bố đạt; **bước dựng Superset còn lỗi trên CI** |
 | Ingest đủ measurement theo phạm vi probe đã cấu hình | Đạt: 8 measurement, probe set `dev-200-v2` |
 | Silver/Gold đúng grain, KPI đúng, chạy lại/backfill không nhân bản | Đạt: crosscheck PASS, nạp lại cho 0 dòng mới, `--repair-unknown` |
 | Trino truy vấn được cùng dữ liệu đã ghi | Đạt: Trino ghi (catalog `lakehouse`) và đọc (`nessie`) cùng snapshot Nessie |
-| Superset có dashboard hoạt động, filter và metric được đối chiếu | Đạt: 31 chart; `verify_filters.py` 10/10 |
+| Superset có dashboard hoạt động, filter và metric được đối chiếu | Đạt: 40 chart (39/39 truy vấn qua API, bản đồ kiểm bằng trình duyệt); `verify_filters.py` 10/10 |
 | Kiểm tra chất lượng chặn công bố khi lỗi critical | Đạt: `tests/integration/dq_block_on_branch.sh` trên nhánh Nessie tạm |
 | Catalog hiển thị metadata và lineage | Đạt: dbt docs (generate + serve) |
 | Grafana có metric thật, cảnh báo đã thử | Đạt: 8 rule thử bằng tình huống giả và sự cố thật; rule bất thường mạng chưa thử qua Grafana |
