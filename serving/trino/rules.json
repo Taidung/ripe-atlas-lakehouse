@@ -22,5 +22,11 @@
       "procedure": ".*",
       "privileges": ["EXECUTE"]
     }
+  ],
+  "system_information": [
+    {
+      "user": "prometheus",
+      "allow": ["read"]
+    }
   ]
 }
