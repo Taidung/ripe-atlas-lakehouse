@@ -1,6 +1,6 @@
 # Trạng thái đồ án
 
-Cập nhật 2026-12-05. Lịch sử từng phiên làm việc nằm trong git log; tài liệu này chỉ ghi trạng thái hiện tại.
+Cập nhật 2026-12-24. Lịch sử từng phiên làm việc nằm trong git log; tài liệu này chỉ ghi trạng thái hiện tại.
 
 ## Đã có
 
@@ -26,16 +26,16 @@ Cập nhật 2026-12-05. Lịch sử từng phiên làm việc nằm trong git l
 | Superset có dashboard hoạt động, filter và metric được đối chiếu | Đạt: 40 chart (39/39 truy vấn qua API, bản đồ kiểm bằng trình duyệt); `verify_filters.py` 10/10 |
 | Kiểm tra chất lượng chặn công bố khi lỗi critical | Đạt: `tests/integration/dq_block_on_branch.sh` trên nhánh Nessie tạm |
 | Catalog hiển thị metadata và lineage | Đạt: dbt docs (generate + serve) |
-| Grafana có metric thật, cảnh báo đã thử | Đạt: 8 rule thử bằng tình huống giả và sự cố thật; rule bất thường mạng chưa thử qua Grafana |
-| CI có workflow chạy được và có bằng chứng | `ci.yml` xanh trên GitHub; `integration.yml` chưa chạy |
+| Grafana có metric thật, cảnh báo đã thử | Đạt một phần: 6/9 rule đã thử bằng tình huống giả và sự cố thật; chưa thử rule bất thường mạng, API trả 429 và quarantine |
+| CI có workflow chạy được và có bằng chứng | `ci.yml` xanh trên GitHub; `integration.yml` chạy hằng đêm, các bước pipeline đạt, bước dựng Superset còn lỗi |
 | Báo cáo chỉ dùng số đo thật | Đạt: `docs/test-report.md` |
 
 ## Còn lại
 
-1. **Dữ liệu liên tục:** backfill từ 22/11 tới nay rồi để stack chạy theo lịch nhiều ngày. Mart bất thường cần đủ 7 ngày
-   mức nền; nhánh traceroute chưa chạy qua Airflow lần nào (mới chạy từng lệnh bằng tay).
-2. **`integration.yml`:** thêm bước traceroute rồi chạy thủ công trên GitHub để có bằng chứng dựng từ checkout sạch.
-3. **Sau khi có dữ liệu mới:** chạy lại `crosscheck` và đánh giá text-to-SQL (đáp án phụ thuộc dữ liệu Gold); hiệu chỉnh
-   ngưỡng bất thường trên lịch sử dài.
+1. **Dữ liệu liên tục:** đã có đủ 28 ngày (13/11–10/12/2026), nạp qua Airflow gồm cả nhánh traceroute. Còn cần để stack
+   chạy theo lịch nhiều tuần để đo tỷ lệ đạt độ tươi 2 giờ.
+2. **`integration.yml`:** sửa bước dựng Superset đang lỗi trên CI, rồi thêm bước traceroute.
+3. **Đánh giá lại:** chạy lại đánh giá text-to-SQL trên dữ liệu 28 ngày; hiệu chỉnh ngưỡng bất thường; thử ba rule cảnh báo
+   chưa thử.
 4. **Chưa triển khai:** Nessie GC (dọn snapshot và file cũ, làm tay theo `docs/runbook.md`); ghi nhiều bảng nguyên tử
    bằng nhánh Nessie; định vị địa lý router trên đường đi traceroute.

@@ -10,10 +10,10 @@ Mọi số liệu dưới đây là **số đo thật** trên máy phát triển
 
 | Loại | Phạm vi | Lệnh | Kết quả |
 |---|---|---|---|
-| Unit (offline) | Ingestion (cửa sổ giờ, parse, hash, phân loại delta, retry/backoff, manifest, dlt ghi thật vào thư mục tạm, cleanup, tra ASN hop); runner biến đổi; đồng bộ danh sách measurement; text-to-SQL (kiểm tra SQL, bộ chấm, vòng tự sửa với LLM giả) | `pytest` | **94 passed** |
+| Unit (offline) | Ingestion (cửa sổ giờ, parse, hash, phân loại delta, retry/backoff, manifest, dlt ghi thật vào thư mục tạm, cleanup, tra ASN hop); runner biến đổi; đồng bộ danh sách measurement; text-to-SQL (kiểm tra SQL, bộ chấm, vòng tự sửa với LLM giả) | `pytest` | **101 passed, 1 skipped** (test cần dbt, chạy trong container transform) |
 | Contract (live) | Metadata measurement, biên `start`/`stop` inclusive, `rcvd`/`dup`/`-1`, phân trang probes | `pytest -m live tests/contract` | 6/6 pass |
-| dbt test | Bronze: số dòng/`load_id` khớp manifest, tỷ lệ quarantine. Silver: khóa, miền giá trị, SCD2, đối soát với Bronze. Gold: nhất quán giữa các mart. Traceroute: khóa hop, miền giá trị | chạy trong mỗi lệnh `python -m lakehouse` | đạt trên mọi ngày đã dựng |
-| Đối chiếu Gold/Silver | Tính lại KPI độc lập từ Silver đã công bố, sai số percentile từ histogram | `python -m lakehouse crosscheck --date …` | PASS; sai số percentile lớn nhất 0,71% (ngưỡng 2%), ngày 26/11 |
+| dbt test | Bronze: số dòng/`load_id` khớp manifest, tỷ lệ quarantine. Silver: khóa, miền giá trị, SCD2, đối soát với Bronze. Gold: nhất quán giữa các mart. Traceroute: khóa hop, miền giá trị | chạy trong mỗi lệnh `python -m lakehouse` | Mọi kiểm tra critical đạt trên 28 ngày (mục 8) |
+| Đối chiếu Gold/Silver | Tính lại KPI độc lập từ Silver đã công bố, sai số percentile từ histogram | `python -m lakehouse crosscheck --date …` | PASS; sai số percentile lớn nhất 0,72% (ngưỡng 2%), ngày 26/11, đo lại 12/12 trên dữ liệu 28 ngày |
 | Chặn công bố | Lỗi critical cố ý trên nhánh Nessie `dqtest` | `tests/integration/dq_block_on_branch.sh` | PASS: Silver exit 2 + `blocked`, snapshot công bố giữ nguyên, Gold dựng từ bản cũ, `main` không đổi |
 | Superset | Truy vấn của mọi chart qua API; tổ hợp filter, rollup giờ → ngày, timezone | `provision.py`, `verify_filters.py` | 39/39 chart chạy truy vấn (dashboard 7 tab, 40 chart; bản đồ dùng plugin cũ, kiểm bằng trình duyệt); 10/10 kiểm tra filter |
 | Text-to-SQL | 37 câu có SQL đáp án, chấm theo kết quả chạy | `python -m t2s.evaluate` | Mục 6 |
@@ -62,6 +62,7 @@ Mọi số liệu dưới đây là **số đo thật** trên máy phát triển
 | Sau khi xoá metric thử và bật lại node-exporter | Các cảnh báo thử trở về Normal |
 | **False positive phát hiện được:** đĩa Docker | `size − avail` báo 84,9 GB vì ext4 giữ 5% của đĩa ảo 1 TB; sửa thành `size − free` |
 | Bất thường chất lượng mạng (`ripe-network-anomaly`) | Metric đã được đẩy lên Pushgateway; **chưa thử** qua Grafana |
+| API trả 429 nhiều (`ripe-api-rate-limited`), có bản ghi bị quarantine (`ripe-quarantine`) | Rule đã nạp, trạng thái Normal; **chưa thử** tình huống làm rule bật |
 
 ## 5. Phát hiện bất thường và traceroute (2026-11-30)
 
@@ -94,9 +95,39 @@ Mọi SQL sinh ra đều chạy được; các câu sai đều sai về ý nghĩ
 10. ASN trùng trong `asn_info.csv` nhân đôi Gold → chặn ở mọi lần chạy và test `unique`.
 11. Traceroute không tới đích có hop 255 làm số hop trung bình thành 255 → không tính hop 255.
 
-## 8. Chưa kiểm thử hoặc còn thiếu
+## 8. Chạy trên dữ liệu 28 ngày, qua Airflow và trên GitHub
 
-- `integration.yml` chưa chạy trên GitHub.
-- Nhánh traceroute chưa chạy qua Airflow (mới chạy từng lệnh bằng tay).
-- Chưa đo trên chuỗi dữ liệu nhiều tuần; ngưỡng bất thường chưa hiệu chỉnh trên lịch sử dài.
+**Dữ liệu 13/11–10/12/2026 (giờ VN), truy vấn ngày 12/12:** 6.889.684 result ping và 918.491 traceroute, đủ 24 giờ mỗi
+ngày. Bronze và Silver có cùng số result ping. Mỗi bảng theo dõi trong `ops.partition_status` có 112 partition đã công bố
+(28 ngày × 4 measurement).
+
+| Tầng (`ops.dq_result`) | Mức | Số loại kiểm tra | Số lần chạy | Kết quả |
+|---|---|---|---|---|
+| Silver | critical | 42 | 1.640 | Đạt toàn bộ |
+| Silver | warn | 7 | 315 | 46 lần cảnh báo, 45 lần là độ trễ nạp do backfill |
+| Gold | critical | 10 | 510 | Đạt toàn bộ |
+| Traceroute | critical | 11 | 495 | Đạt toàn bộ |
+
+**DAG `ripe_atlas_backfill`, cửa sổ 3 giờ (06/12):** cả nhánh ping và nhánh traceroute thành công sau 24 phút 13 giây, phần
+lớn là chờ pool. Bronze thêm 0 dòng vì DAG theo giờ đã nạp trước. 3.895 traceroute khớp ở cả ba tầng. Sau đó DAG này nạp
+đủ 28 ngày qua bốn lần chạy.
+
+**`integration.yml` trên GitHub Actions (run 47591901367, commit `fdc6a05`, 06/12):**
+
+| Bước | Kết quả | Thời gian |
+|---|---|---|
+| Khởi động core, analytics, monitoring | Đạt | 2 phút 15 giây |
+| Pipeline 1 giờ dữ liệu đến Gold | Đạt | 3 phút 41 giây |
+| Chạy lại cùng input, 0 dòng mới | Đạt | 12 giây |
+| Chặn công bố khi lỗi critical | Đạt | 51 giây |
+| Dựng dashboard Superset | **Lỗi**, chưa rõ nguyên nhân gốc; lặp lại ở cả 5 lần chạy gần nhất | 5 giây |
+| Metric trên Pushgateway / Prometheus | Bỏ qua do bước trước lỗi | – |
+
+## 9. Chưa kiểm thử hoặc còn thiếu
+
+- Bước dựng Superset trong `integration.yml` còn lỗi, nên bước kiểm tra metric chưa chạy trên GitHub.
+- Ba rule cảnh báo chưa thử cho bật: bất thường mạng, API trả 429, có bản ghi bị quarantine.
+- Ngưỡng bất thường chưa hiệu chỉnh: 96,1% điểm bị đánh dấu trong 28 ngày thuộc nhóm 1–3 probe.
+- Text-to-SQL chưa đánh giá lại trên dữ liệu 28 ngày (kết quả ở mục 6 là của ngày 01/12).
+- Độ tươi 2 giờ mới được kiểm tra bằng rule cảnh báo, chưa đo thành tỷ lệ đáp ứng qua nhiều tuần.
 - Nessie GC và ghi nhiều bảng nguyên tử bằng nhánh Nessie chưa triển khai.
