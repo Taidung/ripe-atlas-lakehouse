@@ -158,13 +158,19 @@ DATASETS = {
     "quality_hourly_country": {"metric_groups": ["quality"], "desc": "Gold: giờ × cohort × measurement × quốc gia (ZZ = chưa biết)."},
     "quality_hourly_asn": {"metric_groups": ["quality"], "desc": "Gold: giờ × cohort × measurement × ASN theo af (-1 = chưa biết)."},
     "quality_hourly_target": {"metric_groups": ["quality"], "desc": "Gold: giờ × cohort × measurement."},
-    "rtt_histogram_hourly": {"metric_groups": ["histogram"], "desc": "Gold: histogram RTT log-bucket (tỉ lệ 1.02); percentile gộp được."},
+    "rtt_histogram_hourly": {
+        "sql": "datasets/rtt_histogram_hourly.sql",
+        "metric_groups": ["histogram"],
+        "desc": "Gold: histogram RTT log-bucket (tỉ lệ 1.02); percentile gộp được.",
+    },
     "ipv4_ipv6_paired_hourly": {"metric_groups": ["paired"], "desc": "Gold: cặp IPv4/IPv6 cùng probe, cùng target, |dt| <= 120 s."},
     "network_anomaly_hourly": {
+        "sql": "datasets/network_anomaly_hourly.sql",
         "metric_groups": ["anomaly"],
         "desc": "Gold: bất thường RTT/loss theo giờ × quốc gia/ASN so với mức nền 7 ngày (robust z; ngưỡng đề xuất).",
     },
     "traceroute_path_hourly": {
+        "sql": "datasets/traceroute_path_hourly.sql",
         "metric_groups": ["traceroute"],
         "desc": "Gold: đường đi AS của traceroute theo giờ × probe; tỷ lệ tới đích, RTT tới đích, RTT khi vào từng AS.",
     },
@@ -704,7 +710,8 @@ def charts(ds: dict) -> list[tuple]:
         form_sk,
         ["from_node", "to_node"],
         ["link_traces"],
-        "Mỗi nút = '<bước>. <mạng>'; dải càng dày càng nhiều traceroute đi qua. Lọc Root server / IPv để tách từng đích.",
+        "Mỗi nút = '<bước>. <mạng>'; dải càng dày càng nhiều traceroute đi qua. "
+        "Lọc Root server / IPv để tách từng đích; không lọc được theo nhà mạng.",
         filters=vn,
     )
     table(
@@ -1105,6 +1112,8 @@ def native_filters(ds: dict, chart_ds: dict[int, str], chart_tab: dict[int, str]
             }
         return f
 
+    # Danh sách mã phép đo chỉ có mã ping; traceroute dùng mã khác (5001...) nên áp vào sẽ ra bảng trống.
+    traceroute = {"traceroute_path_hourly", "traceroute_as_link_hourly"}
     no_time = {"v_pipeline_status", "v_degraded_groups"}
     time_inside, time_excluded = scope(TIME_COL, no_time)
     return [
@@ -1147,7 +1156,7 @@ def native_filters(ds: dict, chart_ds: dict[int, str], chart_tab: dict[int, str]
         },
         select("NATIVE_FILTER-target", "Root server", "target", "quality_hourly_probe"),
         select("NATIVE_FILTER-af", "IPv4 / IPv6", "af", "quality_hourly_probe"),
-        select("NATIVE_FILTER-msm", "Mã phép đo", "measurement_id", "quality_hourly_probe"),
+        select("NATIVE_FILTER-msm", "Mã phép đo", "measurement_id", "quality_hourly_probe", excluded_ds=traceroute),
         select("NATIVE_FILTER-country", "Quốc gia (probe)", "country_code", "quality_hourly_probe"),
         select("NATIVE_FILTER-isp", "Nhà mạng", "isp_name", "quality_hourly_probe"),
         select("NATIVE_FILTER-asn", "ASN", "asn", "quality_hourly_probe"),

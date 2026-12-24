@@ -9,14 +9,14 @@
 | Dataset | Nguồn | Dùng cho |
 |---|---|---|
 | `quality_hourly_probe` | `gold.quality_hourly_probe` | Thẻ số, time series, bản đồ, bảng quốc gia, chi tiết theo probe. Có đủ cột cho mọi filter; đếm distinct probe/quốc gia/ASN đúng ở mọi phạm vi |
-| `rtt_histogram_hourly` | `gold.rtt_histogram_hourly` | p50/p95/p99 bằng `approx_percentile(bucket_rep_ms, reply_count, p)` |
+| `rtt_histogram_hourly` (ảo) | `datasets/rtt_histogram_hourly.sql`: `gold.rtt_histogram_hourly` thêm `isp_name` | p50/p95/p99 bằng `approx_percentile(bucket_rep_ms, reply_count, p)` |
 | `quality_hourly_country` | `gold.quality_hourly_country` | Heatmap mất gói quốc gia × ngày |
 | `quality_hourly_asn` | `gold.quality_hourly_asn` | Bảng ASN |
 | `ipv4_ipv6_paired_hourly` | `gold.ipv4_ipv6_paired_hourly` | So sánh IPv4/IPv6 |
 | `coverage_hourly` | `gold.coverage_hourly` | Độ phủ, tình trạng xử lý |
-| `traceroute_path_hourly` | `gold.traceroute_path_hourly` | Đường đi AS, tỷ lệ tới đích, RTT tới đích; metric `traces`, `dst_responded_pct`, `dst_rtt_ms`, `hop_count_mean`, `probes_traced` |
+| `traceroute_path_hourly` (ảo) | `datasets/traceroute_path_hourly.sql`: `gold.traceroute_path_hourly` thêm `isp_name`, `asn` của nhà mạng nguồn | Đường đi AS, tỷ lệ tới đích, RTT tới đích; metric `traces`, `dst_responded_pct`, `dst_rtt_ms`, `hop_count_mean`, `probes_traced` |
 | `traceroute_as_link_hourly` | `gold.traceroute_as_link_hourly` | Sankey đường đi AS; metric `link_traces` |
-| `network_anomaly_hourly` | `gold.network_anomaly_hourly` | Bất thường RTT/loss so với mức nền; metric `anomalies_up`, `anomalies_critical`, `max_robust_z` |
+| `network_anomaly_hourly` (ảo) | `datasets/network_anomaly_hourly.sql`: `gold.network_anomaly_hourly` thêm `isp_name`, `asn` cho dòng cấp nhà mạng | Bất thường RTT/loss so với mức nền; metric `anomalies_up`, `anomalies_critical`, `max_robust_z` |
 | `v_pipeline_status` (ảo) | `datasets/v_pipeline_status.sql` | Hàng trạng thái; cache 60 giây |
 | `v_degraded_groups` (ảo) | `datasets/v_degraded_groups.sql` | Quốc gia/ASN suy giảm |
 
@@ -44,7 +44,7 @@ Quy ước hiển thị:
 - Bảng chỉ giữ cột người đọc cần; ô `packet_loss_pct` ≥ 5% tô đỏ. Bản đồ và heatmap dùng thang vàng → đỏ.
 - Tỷ lệ có mẫu số 0 hiển thị trống (`NULL`), không phải 0. Ô heatmap trống = không có result, khác 100% = mất toàn bộ gói.
 
-**Phạm vi filter** được `provision.py` tính tự động: một filter chỉ áp vào chart có dataset chứa cột tương ứng. Vì vậy không có chart nào "âm thầm" bỏ qua filter mà người xem tưởng đang được áp dụng.
+**Phạm vi filter** được `provision.py` tính tự động: một filter chỉ áp vào chart có dataset chứa cột tương ứng. Chart không có cột đó thì giữ nguyên số liệu; số bên biểu tượng phễu của từng chart cho biết đang có mấy filter được áp dụng. Riêng các chart cấp quốc gia, độ phủ và Sankey đường đi không lọc được theo nhà mạng, vì bảng Gold của chúng không có chiều này.
 
 ## Native filter
 
@@ -53,13 +53,14 @@ Quy ước hiển thị:
 | Probe set (cohort) | Chọn 1, bắt buộc | `PROBE_SET_VERSION` trong `.env` (mặc định `dev-200-v2`), tức probe set pipeline đang thu; đổi biến này thì chạy lại `provision.py` | Bắt buộc chọn đúng một, vì probe thuộc hai set sẽ có mặt ở cả hai cohort |
 | Khoảng thời gian (giờ VN) | Time range | No filter | Theo `event_hour_local` |
 | Gộp theo (giờ / ngày / tuần) | Time grain | (của chart: 1 giờ) | Tỷ lệ luôn tính lại từ tử và mẫu số nên đổi grain vẫn đúng |
-| Target, Address family, Measurement | Chọn nhiều | | Vì measurement xác định (target, af), lọc measurement và target/af mâu thuẫn nhau sẽ cho kết quả rỗng, không cho số sai |
-| Quốc gia, Nhà mạng, ASN, Probe | Chọn nhiều | | Nhà mạng = `isp_name` (tên theo ASN, seed `asn_info`) |
+| Target, Address family, Measurement | Chọn nhiều | | Vì measurement xác định (target, af), lọc measurement và target/af mâu thuẫn nhau sẽ cho kết quả rỗng, không cho số sai. Filter Mã phép đo không áp vào traceroute, vì danh sách chỉ có mã ping |
+| Quốc gia, Nhà mạng, ASN, Probe | Chọn nhiều | | Nhà mạng = `isp_name` (tên theo ASN, seed `asn_info`), áp cả vào p95, bất thường và bảng đường đi. Khi lọc theo nhà mạng, bảng bất thường chỉ còn dòng cấp nhà mạng |
 
 ## Kiểm thử đã chạy
 
 - `provision.py` (2026-12-10): 39/39 chart dùng API mới chạy truy vấn thành công trên Trino. Bản đồ dùng plugin cũ (`world_map`) nên kiểm tra bằng trình duyệt.
 - Trình duyệt: dashboard render đủ chart và markdown, không chart nào lỗi. Console chỉ có lỗi đăng ký service worker của Superset (không ảnh hưởng chart).
+- Trình duyệt (2026-12-24): 40 chart trên 7 tab với bốn tổ hợp filter (mặc định; thời gian + gộp tuần; đích + IPv4 + quốc gia; nhà mạng + ASN + mã phép đo), không truy vấn nào lỗi và mọi chart có cột tương ứng đều nhận filter.
 - `verify_filters.py` (dữ liệu ngày 19/11 giờ VN): 10/10 kiểm tra.
   - Lọc measurement / af / target+af: mart probe = mart target.
   - Lọc quốc gia VN / US / ZZ: mart probe = mart country.
