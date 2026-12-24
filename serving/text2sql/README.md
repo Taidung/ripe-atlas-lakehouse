@@ -20,7 +20,9 @@ bảng kết quả, biểu đồ đơn giản và giải thích. Đi kèm bộ *
    tối đa `T2S_QUERY_TIMEOUT` (60 giây).
 4. **Tự sửa** (`t2s/engine.py`): SQL bị từ chối hoặc Trino báo lỗi (cột sai, sai cú pháp…) thì thông điệp lỗi được
    gửi lại cho Gemini để viết lại, tối đa `T2S_MAX_ATTEMPTS` (3) lần.
-5. **Giao diện** (`app.py`, Streamlit): ô câu hỏi, câu mẫu, giải thích, SQL đã chạy, bảng, biểu đồ, các lần thử.
+5. **Giao diện** (`app.py`, Streamlit): ô câu hỏi, sáu câu gợi ý (bấm là chạy), giải thích, biểu đồ, bảng, tải CSV,
+   SQL đã chạy, các lần thử, các câu đã hỏi trong phiên. `t2s/present.py` chọn cách vẽ theo dạng kết quả: thẻ số (một
+   dòng), đường (có cột thời gian), cột ngang (theo nhóm) hoặc chỉ bảng. Mã số như `af`, `asn` là nhãn, không vẽ thành số đo.
 
 ## Chạy
 
@@ -103,6 +105,8 @@ lỗi đều là sai về ý nghĩa, không phải sai cú pháp.
 | File | Vai trò |
 |---|---|
 | `app.py` | Giao diện Streamlit |
+| `t2s/present.py` | Chọn biểu đồ và nhãn cột cho kết quả |
+| `.streamlit/config.toml` | Màu nền sáng, nền tối |
 | `guide.md` | Quy tắc nghiệp vụ đưa vào prompt |
 | `t2s/config.py` | Biến môi trường, đường dẫn tài liệu dùng làm ngữ cảnh |
 | `t2s/context.py` | Dựng system prompt (guide + schema + metric + ví dụ) |

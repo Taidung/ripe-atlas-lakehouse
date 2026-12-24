@@ -1,0 +1,14 @@
+# Giao diện của app hỏi đáp. Dockerfile chép vào /app/.streamlit (Streamlit đọc theo thư mục làm việc).
+[theme.light]
+primaryColor = "#257de0"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6f9"
+textColor = "#191919"
+borderColor = "#dfe4ea"
+
+[theme.dark]
+primaryColor = "#338ced"
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#242628"
+textColor = "#efefef"
+borderColor = "#3a3d40"

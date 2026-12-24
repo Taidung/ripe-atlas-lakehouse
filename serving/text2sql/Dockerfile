@@ -11,6 +11,7 @@ RUN uv sync --frozen --no-install-project --only-group text2sql && rm -rf /root/
 COPY config/metrics.json ./config/metrics.json
 COPY docs/sql-examples.md ./docs/sql-examples.md
 COPY serving/text2sql ./serving/text2sql
+COPY serving/text2sql/.streamlit ./.streamlit
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH=/app/serving/text2sql \

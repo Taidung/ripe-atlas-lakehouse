@@ -13,7 +13,7 @@ Cập nhật 2026-12-24. Lịch sử từng phiên làm việc nằm trong git l
 | Điều phối | Airflow 3.4: hourly (2 nhánh ping và traceroute), daily metadata, reconcile, backfill, maintenance | `orchestration/README.md`, ADR-0002 |
 | Giám sát | Prometheus + Pushgateway + Grafana: 20 panel, 9 rule cảnh báo (gồm bất thường chất lượng mạng) | `observability/README.md`, `docs/runbook.md` |
 | Phục vụ | Superset 40 chart trong 7 tab (Tổng quan, Việt Nam, Bất thường, Đường đi mạng, IPv4 và IPv6, Chất lượng dữ liệu, Hướng dẫn đọc); text-to-SQL tiếng Việt bằng Gemini kèm bộ đánh giá 37 câu | `docs/dashboard-spec.md`, `serving/text2sql/README.md` |
-| Kiểm thử | 101 unit test, dbt test, crosscheck, test chặn công bố trên nhánh Nessie tạm, CI `ci.yml` | `docs/test-report.md` |
+| Kiểm thử | 109 unit test, dbt test, crosscheck, test chặn công bố trên nhánh Nessie tạm, CI `ci.yml` | `docs/test-report.md` |
 
 ## Đối chiếu tiêu chí nghiệm thu
 

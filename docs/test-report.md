@@ -10,7 +10,7 @@ Mọi số liệu dưới đây là **số đo thật** trên máy phát triển
 
 | Loại | Phạm vi | Lệnh | Kết quả |
 |---|---|---|---|
-| Unit (offline) | Ingestion (cửa sổ giờ, parse, hash, phân loại delta, retry/backoff, manifest, dlt ghi thật vào thư mục tạm, cleanup, tra ASN hop); runner biến đổi; đồng bộ danh sách measurement; text-to-SQL (kiểm tra SQL, bộ chấm, vòng tự sửa với LLM giả) | `pytest` | **101 passed, 1 skipped** (test cần dbt, chạy trong container transform) |
+| Unit (offline) | Ingestion (cửa sổ giờ, parse, hash, phân loại delta, retry/backoff, manifest, dlt ghi thật vào thư mục tạm, cleanup, tra ASN hop); runner biến đổi; đồng bộ danh sách measurement; text-to-SQL (kiểm tra SQL, bộ chấm, vòng tự sửa với LLM giả, chọn biểu đồ cho kết quả) | `pytest` | **109 passed, 1 skipped** (test cần dbt, chạy trong container transform) |
 | Contract (live) | Metadata measurement, biên `start`/`stop` inclusive, `rcvd`/`dup`/`-1`, phân trang probes | `pytest -m live tests/contract` | 6/6 pass |
 | dbt test | Bronze: số dòng/`load_id` khớp manifest, tỷ lệ quarantine. Silver: khóa, miền giá trị, SCD2, đối soát với Bronze. Gold: nhất quán giữa các mart. Traceroute: khóa hop, miền giá trị | chạy trong mỗi lệnh `python -m lakehouse` | Mọi kiểm tra critical đạt trên 28 ngày (mục 8) |
 | Đối chiếu Gold/Silver | Tính lại KPI độc lập từ Silver đã công bố, sai số percentile từ histogram | `python -m lakehouse crosscheck --date …` | PASS; sai số percentile lớn nhất 0,72% (ngưỡng 2%), ngày 26/11, đo lại 12/12 trên dữ liệu 28 ngày |
