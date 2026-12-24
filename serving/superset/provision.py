@@ -367,7 +367,7 @@ def query_context(ds_id: int, form: dict, columns: list, metrics: list, orderby=
 
 
 def adhoc(col: str, op: str, val) -> dict:
-    sql_op = {"!=": "!=", "==": "==", "IN": "IN"}[op]
+    sql_op = {"!=": "!=", "==": "==", "IN": "IN", "TEMPORAL_RANGE": "TEMPORAL_RANGE"}[op]
     return {"expressionType": "SIMPLE", "subject": col, "operator": sql_op, "comparator": val, "clause": "WHERE"}
 
 
@@ -417,7 +417,12 @@ def charts(ds: dict) -> list[tuple]:
     out = []
 
     def add(name, ds_id, form, columns, metrics, desc, orderby=None, row_limit=1000, filters=None):
-        form = {"adhoc_filters": [adhoc(*f) for f in (filters or [])], "time_range": "No filter", **form}
+        adhoc_filters = [adhoc(*f) for f in (filters or [])]
+        if ds_id not in (ST, DG):  # hai view trạng thái không có cột giờ
+            # Filter "Khoảng thời gian" của dashboard chỉ tác động lên chart có sẵn điều kiện TEMPORAL_RANGE.
+            adhoc_filters.append(adhoc(TIME_COL, "TEMPORAL_RANGE", "No filter"))
+            filters = [*(filters or []), (TIME_COL, "TEMPORAL_RANGE", "No filter")]
+        form = {"adhoc_filters": adhoc_filters, "time_range": "No filter", **form}
         qc = query_context(ds_id, form, columns, metrics, orderby=orderby, row_limit=row_limit, filters=filters)
         out.append((name, ds_id, form, qc, desc))
 
@@ -509,7 +514,7 @@ def charts(ds: dict) -> list[tuple]:
         "metric": "packet_loss_pct",
         "secondary_metric": "probes_observed",
         "show_bubbles": False,
-        "adhoc_filters": [],
+        "adhoc_filters": [adhoc(TIME_COL, "TEMPORAL_RANGE", "No filter")],
         "time_range": "No filter",
         "row_limit": 10000,
         "linear_color_scheme": "schemeYlOrRd",
